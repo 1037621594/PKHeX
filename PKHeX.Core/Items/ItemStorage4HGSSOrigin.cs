@@ -9,7 +9,7 @@ public sealed class ItemStorage4HGSSOrigin : IItemStorage
 {
     public static readonly ItemStorage4HGSSOrigin Instance = new();
 
-    public const int MaxItemID = Legal.MaxItemID_9a;
+    public const int MaxItemID = 790; // item name table of the ROM hack has 791 entries
 
     private static readonly ushort[] All = GetAll();
 

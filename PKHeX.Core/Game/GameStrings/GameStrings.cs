@@ -797,12 +797,30 @@ public sealed class GameStrings : IBasicStrings
         EntityContext.Gen1 => g1items,
         EntityContext.Gen2 => g2items,
         EntityContext.Gen3 => GetItemStrings3(version),
-        EntityContext.Gen4 => g4items, // mail names changed 4->5
+        EntityContext.Gen4 => G4PKM.ExpandedLimits ? GetItemStrings4Origin() : g4items, // mail names changed 4->5
         EntityContext.Gen8b => GetItemStrings8b(),
         EntityContext.Gen9 => GetItemStrings9(),
         EntityContext.Gen9a => GetItemStrings9a(),
         _ => itemlist,
     };
+
+    private string[]? g4itemsOrigin;
+
+    /// <summary>
+    /// Item names of the expanded "Origin HeartGold" ROM hack, which uses its own item numbering (extracted from the ROM's message data).
+    /// </summary>
+    private string[] GetItemStrings4Origin()
+    {
+        if (g4itemsOrigin is not null)
+            return g4itemsOrigin;
+        var names = Util.GetStringList("itemsorigin4", "zh-hans");
+        if (names.Length == 0)
+            return g4items;
+        var result = new string[names.Length];
+        names.CopyTo(result, 0);
+        result[0] = g4items[0]; // localized "(None)"
+        return g4itemsOrigin = result;
+    }
 
     private string[] GetItemStrings8b()
     {
