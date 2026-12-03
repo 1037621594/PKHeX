@@ -14,6 +14,11 @@ public sealed partial class SAV_Inventory : Form
 {
     private readonly SaveFile Origin;
 
+    /// <summary>
+    /// Expanded ROM hack saves use items that the retail pouch tables don't know about; never filter or remove them.
+    /// </summary>
+    private bool AllowAnyItem => Main.HaX || Origin is SAV4HGSS { IsOrigin: true };
+
     private static readonly ImageList IL_Pouch = InventoryTypeImageUtil.GetImageList();
 
     private readonly Bitmap _none = new(1, 1);
@@ -26,10 +31,15 @@ public sealed partial class SAV_Inventory : Form
         Origin = sav;
         itemlist = [.. GameInfo.Strings.GetItemStrings(sav.Context, sav.Version)]; // copy
 
+        var names = new HashSet<string>();
         for (int i = 0; i < itemlist.Length; i++)
         {
             if (string.IsNullOrEmpty(itemlist[i]))
                 itemlist[i] = $"(Item #{i:000})";
+            else if (AllowAnyItem && !names.Add(itemlist[i]))
+                itemlist[i] = $"{itemlist[i]} (#{i:000})"; // names are mapped back to IDs when saving; keep them unique
+            else
+                names.Add(itemlist[i]);
         }
 
         Bag = sav.Inventory;
@@ -144,7 +154,7 @@ public sealed partial class SAV_Inventory : Form
             dgv.Columns.Add(GetCheckColumn(ColumnHeld = dgv.Columns.Count, "Held"));
 
         // Populate with rows
-        var itemarr = Main.HaX ? itemlist : GetStringsForPouch(pouch.GetAllItems());
+        var itemarr = AllowAnyItem ? itemlist : GetStringsForPouch(pouch.GetAllItems());
         item.Items.AddRange(itemarr);
 
         var items = pouch.Items;
@@ -233,10 +243,10 @@ public sealed partial class SAV_Inventory : Form
 
             if (outOfBounds.Length != 0)
                 WinFormsUtil.Error(MsgItemPouchUnknown, $"Item ID(s): {string.Join(", ", outOfBounds.Select(item => item.Index))}");
-            if (!Main.HaX && incorrectPouch.Length != 0)
+            if (!AllowAnyItem && incorrectPouch.Length != 0)
                 WinFormsUtil.Alert(string.Format(MsgItemPouchRemoved, pouch.Type), string.Join(", ", incorrectPouch.Select(item => itemlist[item.Index])), MsgItemPouchWarning);
 
-            pouch.Sanitize(itemlist.Length - 1, Main.HaX);
+            pouch.Sanitize(itemlist.Length - 1, AllowAnyItem);
             GetBag(dgv, pouch);
         }
     }
@@ -257,7 +267,7 @@ public sealed partial class SAV_Inventory : Form
         for (int i = 0; i < dgv.Rows.Count; i++)
         {
             var item = pouch.Items[i];
-            if (item.Index != 0 && !valid.Contains((ushort)item.Index) && !Main.HaX)
+            if (item.Index != 0 && !valid.Contains((ushort)item.Index) && !AllowAnyItem)
                 item = pouch.Items[i] = pouch.GetEmpty();
 
             var cells = dgv.Rows[i].Cells;
@@ -309,7 +319,7 @@ public sealed partial class SAV_Inventory : Form
         var text = cell.Value?.ToString();
         var count = Util.ToInt32(text);
         var original = count;
-        if (Bag.IsQuantitySane(pouch.Type, itemID, ref count, HasNew, Main.HaX) && count == original && text == count.ToString())
+        if (Bag.IsQuantitySane(pouch.Type, itemID, ref count, HasNew, AllowAnyItem) && count == original && text == count.ToString())
             return;
 
         IsCountValidationSuppressed = true;
@@ -360,7 +370,7 @@ public sealed partial class SAV_Inventory : Form
             bool result = int.TryParse(cells[ColumnCount].Value?.ToString(), out var count);
             if (!result)
                 continue;
-            if (!Bag.IsQuantitySane(pouch.Type, itemID, ref count, HasNew, Main.HaX))
+            if (!Bag.IsQuantitySane(pouch.Type, itemID, ref count, HasNew, AllowAnyItem))
                 continue; // ignore item
 
             // create clean item data when saving
@@ -392,7 +402,7 @@ public sealed partial class SAV_Inventory : Form
 
         bool disable = pouch.Type is InventoryType.PCItems or InventoryType.FreeSpace && Origin is not SAV8LA;
         NUD_Count.Visible = L_Count.Visible = B_GiveAll.Visible = !disable;
-        if (disable && !Main.HaX)
+        if (disable && !AllowAnyItem)
         {
             giveMenu.Items.Remove(giveAll);
             giveMenu.Items.Remove(giveModify);
