@@ -106,7 +106,7 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
     public override ushort MaxMoveID => Legal.MaxMoveID_4;
     public override ushort MaxSpeciesID => Legal.MaxSpeciesID_4;
     // MaxItemID
-    public sealed override int MaxAbilityID => Legal.MaxAbilityID_4;
+    public override int MaxAbilityID => Legal.MaxAbilityID_4;
     public sealed override int MaxBallID => Legal.MaxBallID_4;
     public sealed override GameVersion MaxGameID => Legal.MaxGameID_4; // Colo/XD
 

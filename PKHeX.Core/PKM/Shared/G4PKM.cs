@@ -23,7 +23,10 @@ public abstract class G4PKM : PKM, IHandlerUpdate,
 
     public sealed override ushort MaxMoveID => (ushort)(ExpandedLimits ? Legal.MaxMoveID_9 : Legal.MaxMoveID_4);
     public sealed override ushort MaxSpeciesID => (ushort)(ExpandedLimits ? Legal.MaxSpeciesID_9 : Legal.MaxSpeciesID_4);
-    public sealed override int MaxAbilityID => Legal.MaxAbilityID_4;
+    public sealed override int MaxAbilityID => ExpandedLimits ? AbilityCountOrigin - 1 : Legal.MaxAbilityID_4;
+
+    /// <summary> Count of ability IDs (including 0) in the expanded HGSS ROM hack. </summary>
+    public const int AbilityCountOrigin = 327;
     public sealed override int MaxItemID => ExpandedLimits ? ItemStorage4HGSSOrigin.MaxItemID : Legal.MaxItemID_4_HGSS;
     public sealed override int MaxBallID => Legal.MaxBallID_4;
     public sealed override GameVersion MaxGameID => Legal.MaxGameID_4;

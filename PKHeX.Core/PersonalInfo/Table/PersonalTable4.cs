@@ -25,44 +25,82 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
         }
     }
 
-    public PersonalInfo4 this[int index] => GetExpanded(index) ?? Table[(uint)index < Table.Length ? index : 0];
-    public PersonalInfo4 this[ushort species, byte form] => GetExpanded(species) ?? Table[GetFormIndex(species, form)];
-    public PersonalInfo4 GetFormEntry(ushort species, byte form) => GetExpanded(species) ?? Table[GetFormIndex(species, form)];
+    public PersonalInfo4 this[int index] => GetOrigin(index) ?? Table[(uint)index < Table.Length ? index : 0];
+    public PersonalInfo4 this[ushort species, byte form] => GetFormEntry(species, form);
+    public PersonalInfo4 GetFormEntry(ushort species, byte form) => G4PKM.ExpandedLimits && Origin is { } o
+        ? o.Table[o.GetFormIndex(species, form)]
+        : Table[GetFormIndex(species, form)];
 
-    // Expanded ROM hack saves can hold species beyond Gen4; synthesize entries from the Gen9 table.
-    private static readonly PersonalInfo4?[] Expanded = new PersonalInfo4?[Legal.MaxSpeciesID_9 + 1];
-
-    private static PersonalInfo4? GetExpanded(int species)
+    #region Expanded ROM hack ("Origin HeartGold") data
+    /// <summary>
+    /// Personal data extracted from the ROM hack (a/0/0/2, 52 bytes per entry; forms after the species block)
+    /// and its (species, form) -> entry lookup table (from arm9).
+    /// </summary>
+    private sealed class OriginData
     {
-        if (!G4PKM.ExpandedLimits || species <= MaxSpecies || species > Legal.MaxSpeciesID_9)
-            return null;
-        return Expanded[species] ??= CreateExpanded(species);
-    }
+        public readonly PersonalInfo4[] Table;
+        private readonly System.Collections.Generic.Dictionary<int, int> Forms = new();
 
-    private static byte ConvertType(byte type) => type >= 9 ? (byte)(type + 1) : type; // Gen4 has the ??? type at index 9
-
-    private static PersonalInfo4 CreateExpanded(int species)
-    {
-        var sv = PersonalTable.SV[species];
-        var data = new byte[SIZE];
-        var info = new PersonalInfo4(data)
+        public OriginData(Memory<byte> data, ReadOnlySpan<byte> forms)
         {
-            HP = sv.HP, ATK = sv.ATK, DEF = sv.DEF, SPE = sv.SPE, SPA = sv.SPA, SPD = sv.SPD,
-            Type1 = ConvertType(sv.Type1), Type2 = ConvertType(sv.Type2),
-            CatchRate = sv.CatchRate,
-            BaseEXP = 64,
-            EV_HP = sv.EV_HP, EV_ATK = sv.EV_ATK, EV_DEF = sv.EV_DEF, EV_SPE = sv.EV_SPE, EV_SPA = sv.EV_SPA, EV_SPD = sv.EV_SPD,
-            Gender = sv.Gender, HatchCycles = sv.HatchCycles, BaseFriendship = sv.BaseFriendship, EXPGrowth = sv.EXPGrowth,
-            EggGroup1 = sv.EggGroup1, EggGroup2 = sv.EggGroup2,
-            Ability1 = (byte)sv.Ability1, Ability2 = (byte)sv.Ability2,
-            Color = sv.Color,
-        };
-        data[0x29] = 1; // FormCount
-        return info;
+            const int size = PersonalInfo4.SIZE_ORIGIN;
+            Table = new PersonalInfo4[data.Length / size];
+            for (int i = 0; i < Table.Length; i++)
+                Table[i] = new PersonalInfo4(data.Slice(i * size, size));
+
+            // u16 species, u16 entry index, u16 form
+            for (int i = 0; i + 6 <= forms.Length; i += 6)
+            {
+                var species = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(forms[i..]);
+                var index = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(forms[(i + 2)..]);
+                var form = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(forms[(i + 4)..]);
+                if (species >= Table.Length || index >= Table.Length)
+                    continue;
+                Forms[(species << 8) | form] = index;
+                var entry = Table[species];
+                if (form >= entry.OriginFormCount && form < byte.MaxValue)
+                    entry.OriginFormCount = (byte)(form + 1);
+            }
+        }
+
+        public int GetFormIndex(ushort species, byte form)
+        {
+            if (species >= Table.Length)
+                return 0;
+            if (form != 0 && Forms.TryGetValue((species << 8) | form, out var index))
+                return index;
+            return species;
+        }
+
+        public bool HasForm(ushort species, byte form) => form == 0 ? species < Table.Length : Forms.ContainsKey((species << 8) | form);
     }
+
+    private static OriginData? _origin;
+
+    private static OriginData? Origin
+    {
+        get
+        {
+            if (_origin is not null)
+                return _origin;
+            var data = Util.GetBinaryResource("personal_hgss_origin");
+            var forms = Util.GetBinaryResource("personal_hgss_origin_forms");
+            return _origin = new OriginData(data, forms);
+        }
+    }
+
+    private static PersonalInfo4? GetOrigin(int index)
+    {
+        if (!G4PKM.ExpandedLimits || Origin is not { } o || (uint)index >= o.Table.Length)
+            return null;
+        return o.Table[index];
+    }
+    #endregion
 
     public int GetFormIndex(ushort species, byte form)
     {
+        if (G4PKM.ExpandedLimits && Origin is { } o)
+            return o.GetFormIndex(species, form);
         if (species <= MaxSpecies)
             return Table[species].FormIndex(species, form);
         return 0;
@@ -75,8 +113,8 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
             return false;
         if (form == 0)
             return true;
-        if (species > MaxSpecies)
-            return false; // expanded species: forms are not defined
+        if (G4PKM.ExpandedLimits && Origin is { } o)
+            return o.HasForm(species, form);
         if (Table[species].HasForm(form))
             return true;
         return species switch

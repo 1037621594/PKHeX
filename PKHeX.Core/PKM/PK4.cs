@@ -48,7 +48,18 @@ public sealed class PK4 : G4PKM
     public override ushort SID16 { get => ReadUInt16LittleEndian(Data[0x0E..]); set => WriteUInt16LittleEndian(Data[0x0E..], value); }
     public override uint EXP { get => ReadUInt32LittleEndian(Data[0x10..]); set => WriteUInt32LittleEndian(Data[0x10..], value); }
     public override byte OriginalTrainerFriendship { get => Data[0x14]; set => Data[0x14] = value; }
-    public override int Ability { get => Data[0x15]; set => Data[0x15] = (byte)value; }
+    public override int Ability
+    {
+        // The expanded HGSS ROM hack stores the ability ID as a u16 at 0x42 (otherwise unused); 0x15 is not used for it.
+        get => ExpandedLimits ? ReadUInt16LittleEndian(Data[0x42..]) : Data[0x15];
+        set
+        {
+            if (ExpandedLimits)
+                WriteUInt16LittleEndian(Data[0x42..], (ushort)value);
+            else
+                Data[0x15] = (byte)value;
+        }
+    }
     public override byte MarkingValue { get => Data[0x16]; set => Data[0x16] = value; }
     public override int Language { get => Data[0x17]; set => Data[0x17] = (byte)value; }
     public override int EV_HP { get => Data[0x18]; set => Data[0x18] = (byte)value; }

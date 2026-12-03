@@ -70,6 +70,7 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
     public override int BoxCount => IsOrigin ? BoxCountOrigin : BOX_COUNT_RETAIL;
     public override ushort MaxSpeciesID => IsOrigin ? MaxSpeciesOrigin : base.MaxSpeciesID;
     public override ushort MaxMoveID => IsOrigin ? MaxMoveOrigin : base.MaxMoveID;
+    public override int MaxAbilityID => IsOrigin ? G4PKM.AbilityCountOrigin - 1 : base.MaxAbilityID;
     private const int StorageSize = 0x12310; // Start 0xF700, +0 starts box data
     private const int GeneralGap = 0xD8;
     private const int PokeDex = 0x12B8;

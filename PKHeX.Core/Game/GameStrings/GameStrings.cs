@@ -86,6 +86,7 @@ public sealed class GameStrings : IBasicStrings
         natures = Get("natures");
         types = Get("types");
         abilitylist = Get("abilities");
+        abilitylist = [.. abilitylist, .. Util.GetStringList("abilitiesorigin4", "zh-hans")]; // expanded HGSS ROM hack abilities (IDs 311+)
 
         movelist = Get("moves");
         // Differentiate Physical/Special Z-Moves

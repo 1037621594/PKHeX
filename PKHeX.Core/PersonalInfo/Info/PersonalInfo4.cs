@@ -10,7 +10,20 @@ public sealed class PersonalInfo4(Memory<byte> Raw) : PersonalInfo, IPersonalAbi
 {
     public const int SIZE = 0x2C;
 
+    /// <summary>
+    /// Entry size used by the expanded "Origin HeartGold" ROM hack: u16 abilities (incl. hidden), Fairy type in the ??? slot.
+    /// </summary>
+    public const int SIZE_ORIGIN = 0x34;
+
     private Span<byte> Data => Raw.Span;
+    private bool IsOrigin => Raw.Length == SIZE_ORIGIN;
+
+    // ROM hack types use Gen4 indexes with Fairy in place of ??? (9); convert to the modern indexes used by PKHeX.
+    private static byte FromOriginType(byte t) => t == 9 ? (byte)17 : t > 9 ? (byte)(t - 1) : t;
+    private static byte ToOriginType(byte t) => t == 17 ? (byte)9 : t >= 9 ? (byte)(t + 1) : t;
+
+    /// <summary> Form count of a ROM hack entry (forms are stored in a separate lookup table). </summary>
+    internal byte OriginFormCount { get; set; } = 1;
     public override byte[] Write() => Raw.ToArray();
 
     public override int HP { get => Data[0x00]; set => Data[0x00] = (byte)value; }
@@ -19,8 +32,8 @@ public sealed class PersonalInfo4(Memory<byte> Raw) : PersonalInfo, IPersonalAbi
     public override int SPE { get => Data[0x03]; set => Data[0x03] = (byte)value; }
     public override int SPA { get => Data[0x04]; set => Data[0x04] = (byte)value; }
     public override int SPD { get => Data[0x05]; set => Data[0x05] = (byte)value; }
-    public override byte Type1 { get => Data[0x06]; set => Data[0x06] = value; }
-    public override byte Type2 { get => Data[0x07]; set => Data[0x07] = value; }
+    public override byte Type1 { get => IsOrigin ? FromOriginType(Data[0x06]) : Data[0x06]; set => Data[0x06] = IsOrigin ? ToOriginType(value) : value; }
+    public override byte Type2 { get => IsOrigin ? FromOriginType(Data[0x07]) : Data[0x07]; set => Data[0x07] = IsOrigin ? ToOriginType(value) : value; }
     public override byte CatchRate { get => Data[0x08]; set => Data[0x08] = value; }
     public override int BaseEXP { get => Data[0x09]; set => Data[0x09] = (byte)value; }
     private int EVYield { get => ReadUInt16LittleEndian(Data[0x0A..]); set => WriteUInt16LittleEndian(Data[0x0A..], (ushort)value); }
@@ -38,18 +51,37 @@ public sealed class PersonalInfo4(Memory<byte> Raw) : PersonalInfo, IPersonalAbi
     public override byte EXPGrowth { get => Data[0x13]; set => Data[0x13] = value; }
     public override int EggGroup1 { get => Data[0x14]; set => Data[0x14] = (byte)value; }
     public override int EggGroup2 { get => Data[0x15]; set => Data[0x15] = (byte)value; }
-    public int Ability1 { get => Data[0x16]; set => Data[0x16] = (byte)value; }
-    public int Ability2 { get => Data[0x17]; set => Data[0x17] = (byte)value; }
-    public override int EscapeRate { get => Data[0x18]; set => Data[0x18] = (byte)value; }
-    public override int Color { get => Data[0x19] & 0x7F; set => Data[0x19] = (byte)((Data[0x19] & 0x80) | value); }
-    public bool NoFlip { get => Data[0x19] >> 7 == 1; set => Data[0x19] = (byte)(Color | (value ? 0x80 : 0)); }
+    public int Ability1
+    {
+        get => IsOrigin ? ReadUInt16LittleEndian(Data[0x16..]) : Data[0x16];
+        set { if (IsOrigin) WriteUInt16LittleEndian(Data[0x16..], (ushort)value); else Data[0x16] = (byte)value; }
+    }
+    public int Ability2
+    {
+        get => IsOrigin ? ReadUInt16LittleEndian(Data[0x18..]) : Data[0x17];
+        set { if (IsOrigin) WriteUInt16LittleEndian(Data[0x18..], (ushort)value); else Data[0x17] = (byte)value; }
+    }
 
-    public override int AbilityCount => 2;
-    public override int GetIndexOfAbility(int abilityID) => abilityID == Ability1 ? 0 : abilityID == Ability2 ? 1 : -1;
+    /// <summary> Hidden ability; only present in the ROM hack layout. </summary>
+    public int AbilityH
+    {
+        get => IsOrigin ? ReadUInt16LittleEndian(Data[0x1A..]) : Ability1;
+        set { if (IsOrigin) WriteUInt16LittleEndian(Data[0x1A..], (ushort)value); }
+    }
+
+    private int OfsEscape => IsOrigin ? 0x1C : 0x18;
+    private int OfsColor => IsOrigin ? 0x1D : 0x19;
+    public override int EscapeRate { get => Data[OfsEscape]; set => Data[OfsEscape] = (byte)value; }
+    public override int Color { get => Data[OfsColor] & 0x7F; set => Data[OfsColor] = (byte)((Data[OfsColor] & 0x80) | value); }
+    public bool NoFlip { get => Data[OfsColor] >> 7 == 1; set => Data[OfsColor] = (byte)(Color | (value ? 0x80 : 0)); }
+
+    public override int AbilityCount => IsOrigin ? 3 : 2;
+    public override int GetIndexOfAbility(int abilityID) => abilityID == Ability1 ? 0 : abilityID == Ability2 ? 1 : IsOrigin && abilityID == AbilityH ? 2 : -1;
     public override int GetAbilityAtIndex(int abilityIndex) => abilityIndex switch
     {
         0 => Ability1,
         1 => Ability2,
+        2 when IsOrigin => AbilityH,
         _ => throw new ArgumentOutOfRangeException(nameof(abilityIndex), abilityIndex, null),
     };
     public int GetAbility(bool second) => second && HasSecondAbility ? Ability2 : Ability1;
@@ -57,8 +89,8 @@ public sealed class PersonalInfo4(Memory<byte> Raw) : PersonalInfo, IPersonalAbi
     public bool HasSecondAbility => Ability1 != Ability2;
 
     // Manually added attributes
-    public override byte FormCount { get => Data[0x29]; set {} }
-    public override int FormStatsIndex { get => ReadUInt16LittleEndian(Data[0x2A..]); set {} }
+    public override byte FormCount { get => IsOrigin ? OriginFormCount : Data[0x29]; set {} }
+    public override int FormStatsIndex { get => IsOrigin ? 0 : ReadUInt16LittleEndian(Data[0x2A..]); set {} }
 
     public void AddTypeTutors(ReadOnlySpan<byte> data) => TypeTutors = FlagUtil.GetBitFlagArray(data);
     public void CopyTypeTutors(PersonalInfo4 other) => TypeTutors = other.TypeTutors;
