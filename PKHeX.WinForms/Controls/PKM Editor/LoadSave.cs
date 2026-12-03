@@ -200,11 +200,17 @@ public partial class PKMEditor
         SaveMoves(pk);
     }
 
+    /// <summary>
+    /// Held item ID of the loaded entity when it is not present in the item dropdown (e.g. ROM hack items); -1 if listed.
+    /// </summary>
+    private int UnlistedHeldItem = -1;
+
     private void LoadMisc2(PKM pk)
     {
         LoadPokerus(pk);
         CHK_IsEgg.Checked = pk.IsEgg;
         CB_HeldItem.SelectedValue = pk.HeldItem;
+        UnlistedHeldItem = CB_HeldItem.SelectedValue is null ? pk.HeldItem : -1; // preserve items missing from the list
         LoadClamp(CB_Form, pk.Form);
         L_FormArgument.Visible = pk is IFormArgument f && FA_Form.LoadArgument(f, pk.Species, pk.Form, pk.Context);
 
@@ -218,7 +224,9 @@ public partial class PKMEditor
     {
         SavePokerus(pk);
         pk.IsEgg = CHK_IsEgg.Checked;
-        pk.HeldItem = WinFormsUtil.GetIndex(CB_HeldItem);
+        pk.HeldItem = CB_HeldItem.SelectedValue is null && UnlistedHeldItem >= 0
+            ? UnlistedHeldItem
+            : WinFormsUtil.GetIndex(CB_HeldItem);
         pk.Form = (byte)(CB_Form.Enabled ? CB_Form.SelectedIndex & 0x1F : 0);
         if (Entity is IFormArgument f)
             FA_Form.SaveArgument(f);
