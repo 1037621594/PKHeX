@@ -38,8 +38,8 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
 
     public override GameVersion Version { get => (GameVersion)ROMCode; set => ROMCode = (byte)value; }
     public override PersonalTable4 Personal => PersonalTable.HGSS;
-    public override ReadOnlySpan<ushort> HeldItems => Legal.HeldItems_HGSS;
-    public override int MaxItemID => Legal.MaxItemID_4_HGSS;
+    public override ReadOnlySpan<ushort> HeldItems => IsOrigin ? ItemStorage4HGSSOrigin.AllItems : (ReadOnlySpan<ushort>)Legal.HeldItems_HGSS;
+    public override int MaxItemID => IsOrigin ? ItemStorage4HGSSOrigin.MaxItemID : Legal.MaxItemID_4_HGSS;
     public const int GeneralSize = 0xF628;
 
     // Layout used by the expanded "Origin HeartGold" ROM hack (24 boxes, species up to 1025, moves up to 919).
