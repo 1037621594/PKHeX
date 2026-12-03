@@ -17,8 +17,16 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
         Dex = new Zukan4(this, GeneralBuffer[PokeDex..]);
     }
 
-    public SAV4HGSS(Memory<byte> data) : base(data, GeneralSize, StorageSize, GeneralSize + GeneralGap)
+    public SAV4HGSS(Memory<byte> data) : this(data, IsOriginLayout(data.Span))
     {
+    }
+
+    private SAV4HGSS(Memory<byte> data, bool origin) : base(data,
+        origin ? GeneralSizeOrigin : GeneralSize,
+        origin ? StorageSizeOrigin : StorageSize,
+        origin ? StorageStartOrigin : GeneralSize + GeneralGap)
+    {
+        IsOrigin = origin;
         Initialize();
         Mystery = new MysteryBlock4HGSS(this, GeneralBuffer.Slice(OffsetMystery, MysteryBlock4HGSS.Size));
         Dex = new Zukan4(this, GeneralBuffer[PokeDex..]);
@@ -32,12 +40,44 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
     public override ReadOnlySpan<ushort> HeldItems => Legal.HeldItems_HGSS;
     public override int MaxItemID => Legal.MaxItemID_4_HGSS;
     public const int GeneralSize = 0xF628;
+
+    // Layout used by the expanded "Origin HeartGold" ROM hack (24 boxes, species up to 1025, moves up to 919).
+    public const int GeneralSizeOrigin = 0xF7CC;
+    private const int StorageSizeOrigin = 0x18408;
+    private const int StorageStartOrigin = 0xF800;
+    private const int BoxCountOrigin = 24;
+    private const ushort MaxSpeciesOrigin = 1025;
+    private const ushort MaxMoveOrigin = 919;
+
+    /// <summary>Indicates the save uses the expanded ROM hack layout instead of the retail layout.</summary>
+    public bool IsOrigin { get; }
+
+    /// <summary>Checks whether the data (second partition footer) matches the expanded ROM hack layout.</summary>
+    public static bool IsOriginLayout(ReadOnlySpan<byte> data)
+    {
+        const int partition = 0x40000;
+        if (data.Length < partition + GeneralSizeOrigin)
+            return false;
+        var general = data.Slice(partition, GeneralSizeOrigin);
+        var size = ReadUInt32LittleEndian(general[^0xC..]);
+        if (size != GeneralSizeOrigin)
+            return false;
+        var magic = ReadUInt32LittleEndian(general[^0x8..]);
+        return magic is MAGIC_JAPAN_INTL or MAGIC_KOREAN;
+    }
+
+    public override int BoxCount => IsOrigin ? BoxCountOrigin : BOX_COUNT_RETAIL;
+    public override ushort MaxSpeciesID => IsOrigin ? MaxSpeciesOrigin : base.MaxSpeciesID;
+    public override ushort MaxMoveID => IsOrigin ? MaxMoveOrigin : base.MaxMoveID;
     private const int StorageSize = 0x12310; // Start 0xF700, +0 starts box data
     private const int GeneralGap = 0xD8;
     private const int PokeDex = 0x12B8;
     protected override int FooterSize => 0x10;
 
-    protected override BlockInfo4[] ExtraBlocks =>
+    // The expanded layout reuses this region for additional boxes; the extra blocks are not present at these offsets.
+    protected override BlockInfo4[] ExtraBlocks => IsOrigin ? [] : ExtraBlocksRetail;
+
+    private static readonly BlockInfo4[] ExtraBlocksRetail =
     [
         new(0, 0x23000, 0x2AC0), // Hall of Fame
         new(1, 0x26000, 0x0BB0), // Battle Hall
@@ -103,19 +143,20 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
     // byte[18] boxWallpapers
     // -- each box is chunked, padded to nearest 0x100 (resulting in 0x10 trailing zeroes)
     // -- The final 0x16 bytes in the Storage block are unused (padding to nearest 0x100).
-    private const int BOX_COUNT = 18;
+    private const int BOX_COUNT_RETAIL = 18;
+    private int BOX_COUNT => BoxCount;
     private const int BOX_SLOTS = 30;
     private const int BOX_NAME_LEN = 40; // 20 characters
 
     private const int BOX_DATA_LEN = (BOX_SLOTS * PokeCrypto.SIZE_4STORED) + 0x10; // 0xFF0, each box chunk is padded to nearest 0x100
-    private const int BOX_END = BOX_COUNT * BOX_DATA_LEN; // 18 * 0x1000
-    private const int BOX_NAME = 0x12008; // after current & counter
-    private const int BOX_WP = BOX_NAME + (BOX_COUNT * BOX_NAME_LEN); // 0x122D8;
-    private const int BOX_FLAGS = 18 + BOX_WP; // 0x122EA;
+    private int BOX_END => BOX_COUNT * BOX_DATA_LEN; // 18 * 0x1000
+    private int BOX_NAME => BOX_END + 8; // after current & counter (0x12008 retail)
+    private int BOX_WP => BOX_NAME + (BOX_COUNT * BOX_NAME_LEN); // 0x122D8 retail
+    private int BOX_FLAGS => BOX_COUNT + BOX_WP; // 0x122EA retail
 
     public override int GetBoxOffset(int box) => box * 0x1000;
-    private static int GetBoxNameOffset(int box) => BOX_NAME + (box * BOX_NAME_LEN);
-    private static int GetBoxWallpaperOffset(int box) => BOX_WP + box;
+    private int GetBoxNameOffset(int box) => BOX_NAME + (box * BOX_NAME_LEN);
+    private int GetBoxWallpaperOffset(int box) => BOX_WP + box;
 
     // 8 bytes current box (align 32) & (stored count?)
     public override int CurrentBox
@@ -139,7 +180,7 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
         set => WriteInt32LittleEndian(Storage[(BOX_END + 4)..], value);
     }
 
-    private const int FlagsBoxContentChangedAll = 0x3_FFFF; // 18 boxes.
+    private int FlagsBoxContentChangedAll => (1 << BOX_COUNT) - 1; // 0x3_FFFF for 18 boxes (retail).
 
     private Span<byte> GetBoxNameSpan(int box) => Storage.Slice(GetBoxNameOffset(box), BOX_NAME_LEN);
     public string GetBoxName(int box) => GetString(GetBoxNameSpan(box));
