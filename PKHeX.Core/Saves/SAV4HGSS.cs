@@ -27,6 +27,7 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
         origin ? StorageStartOrigin : GeneralSize + GeneralGap)
     {
         IsOrigin = origin;
+        G4PKM.ExpandedLimits = origin;
         Initialize();
         Mystery = new MysteryBlock4HGSS(this, GeneralBuffer.Slice(OffsetMystery, MysteryBlock4HGSS.Size));
         Dex = new Zukan4(this, GeneralBuffer[PokeDex..]);
@@ -46,8 +47,8 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
     private const int StorageSizeOrigin = 0x18408;
     private const int StorageStartOrigin = 0xF800;
     private const int BoxCountOrigin = 24;
-    private const ushort MaxSpeciesOrigin = 1025;
-    private const ushort MaxMoveOrigin = 919;
+    private const ushort MaxSpeciesOrigin = Legal.MaxSpeciesID_9; // 1025
+    private const ushort MaxMoveOrigin = Legal.MaxMoveID_9; // 919
 
     /// <summary>Indicates the save uses the expanded ROM hack layout instead of the retail layout.</summary>
     public bool IsOrigin { get; }

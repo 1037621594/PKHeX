@@ -11,7 +11,7 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
     private readonly PersonalInfo4[] Table;
     private const int SIZE = PersonalInfo4.SIZE;
     private const ushort MaxSpecies = Legal.MaxSpeciesID_4;
-    public ushort MaxSpeciesID => MaxSpecies;
+    public ushort MaxSpeciesID => G4PKM.ExpandedLimits ? Legal.MaxSpeciesID_9 : MaxSpecies;
     public int Count => Table.Length;
 
     public PersonalTable4(Memory<byte> data)
@@ -25,9 +25,41 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
         }
     }
 
-    public PersonalInfo4 this[int index] => Table[(uint)index < Table.Length ? index : 0];
-    public PersonalInfo4 this[ushort species, byte form] => Table[GetFormIndex(species, form)];
-    public PersonalInfo4 GetFormEntry(ushort species, byte form) => Table[GetFormIndex(species, form)];
+    public PersonalInfo4 this[int index] => GetExpanded(index) ?? Table[(uint)index < Table.Length ? index : 0];
+    public PersonalInfo4 this[ushort species, byte form] => GetExpanded(species) ?? Table[GetFormIndex(species, form)];
+    public PersonalInfo4 GetFormEntry(ushort species, byte form) => GetExpanded(species) ?? Table[GetFormIndex(species, form)];
+
+    // Expanded ROM hack saves can hold species beyond Gen4; synthesize entries from the Gen9 table.
+    private static readonly PersonalInfo4?[] Expanded = new PersonalInfo4?[Legal.MaxSpeciesID_9 + 1];
+
+    private static PersonalInfo4? GetExpanded(int species)
+    {
+        if (!G4PKM.ExpandedLimits || species <= MaxSpecies || species > Legal.MaxSpeciesID_9)
+            return null;
+        return Expanded[species] ??= CreateExpanded(species);
+    }
+
+    private static byte ConvertType(byte type) => type >= 9 ? (byte)(type + 1) : type; // Gen4 has the ??? type at index 9
+
+    private static PersonalInfo4 CreateExpanded(int species)
+    {
+        var sv = PersonalTable.SV[species];
+        var data = new byte[SIZE];
+        var info = new PersonalInfo4(data)
+        {
+            HP = sv.HP, ATK = sv.ATK, DEF = sv.DEF, SPE = sv.SPE, SPA = sv.SPA, SPD = sv.SPD,
+            Type1 = ConvertType(sv.Type1), Type2 = ConvertType(sv.Type2),
+            CatchRate = sv.CatchRate,
+            BaseEXP = 64,
+            EV_HP = sv.EV_HP, EV_ATK = sv.EV_ATK, EV_DEF = sv.EV_DEF, EV_SPE = sv.EV_SPE, EV_SPA = sv.EV_SPA, EV_SPD = sv.EV_SPD,
+            Gender = sv.Gender, HatchCycles = sv.HatchCycles, BaseFriendship = sv.BaseFriendship, EXPGrowth = sv.EXPGrowth,
+            EggGroup1 = sv.EggGroup1, EggGroup2 = sv.EggGroup2,
+            Ability1 = (byte)sv.Ability1, Ability2 = (byte)sv.Ability2,
+            Color = sv.Color,
+        };
+        data[0x29] = 1; // FormCount
+        return info;
+    }
 
     public int GetFormIndex(ushort species, byte form)
     {
@@ -36,13 +68,15 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
         return 0;
     }
 
-    public bool IsSpeciesInGame(ushort species) => species <= MaxSpecies;
+    public bool IsSpeciesInGame(ushort species) => species <= MaxSpeciesID;
     public bool IsPresentInGame(ushort species, byte form)
     {
         if (!IsSpeciesInGame(species))
             return false;
         if (form == 0)
             return true;
+        if (species > MaxSpecies)
+            return false; // expanded species: forms are not defined
         if (Table[species].HasForm(form))
             return true;
         return species switch

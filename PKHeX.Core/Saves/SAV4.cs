@@ -43,6 +43,7 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
 
     protected SAV4(int gSize, int sSize)
     {
+        G4PKM.ExpandedLimits = false;
         GeneralBuffer = new byte[gSize];
         StorageBuffer = new byte[sSize];
         BackupGeneralBuffer = new byte[gSize];
@@ -52,6 +53,7 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
 
     protected SAV4(Memory<byte> data, int gSize, int sSize, int sStart) : base(data)
     {
+        G4PKM.ExpandedLimits = false; // derived HGSS (expanded layout) raises this after construction
         var GeneralBlockPosition = GetActiveBlock(Data, 0, gSize);
         var StorageBlockPosition = GetActiveBlock(Data, sStart, sSize);
 

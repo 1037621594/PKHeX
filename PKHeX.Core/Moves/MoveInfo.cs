@@ -18,9 +18,17 @@ public static class MoveInfo
     public static byte GetPP(EntityContext context, ushort move)
     {
         var table = GetPPTable(context);
-        if (move >= table.Length)
-            return 0;
-        return table[move];
+        if (move < table.Length)
+            return table[move];
+
+        // Expanded Gen4 ROM hack saves can contain moves beyond the Gen4 range; use the latest table for those.
+        if (context is Gen4 && G4PKM.ExpandedLimits)
+        {
+            var latest = MoveInfo9.PP;
+            if (move < latest.Length)
+                return latest[move];
+        }
+        return 0;
     }
 
     /// <summary>

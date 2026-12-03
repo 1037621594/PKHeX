@@ -15,8 +15,14 @@ public abstract class G4PKM : PKM, IHandlerUpdate,
     protected override void EncryptParty(Span<byte> party) => PokeCrypto.CryptArray(party, EncryptionConstant);
 
     // Maximums
-    public sealed override ushort MaxMoveID => Legal.MaxMoveID_4;
-    public sealed override ushort MaxSpeciesID => Legal.MaxSpeciesID_4;
+    /// <summary>
+    /// When set (expanded HGSS ROM hack save loaded), species and move limits are raised to the Gen9 maximums.
+    /// Updated whenever a <see cref="SAV4"/> is created.
+    /// </summary>
+    public static bool ExpandedLimits { get; set; }
+
+    public sealed override ushort MaxMoveID => ExpandedLimits ? Legal.MaxMoveID_9 : Legal.MaxMoveID_4;
+    public sealed override ushort MaxSpeciesID => ExpandedLimits ? Legal.MaxSpeciesID_9 : Legal.MaxSpeciesID_4;
     public sealed override int MaxAbilityID => Legal.MaxAbilityID_4;
     public sealed override int MaxItemID => Legal.MaxItemID_4_HGSS;
     public sealed override int MaxBallID => Legal.MaxBallID_4;
