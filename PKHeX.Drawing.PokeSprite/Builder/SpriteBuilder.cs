@@ -57,6 +57,11 @@ public abstract class SpriteBuilder : ISpriteBuilder<Bitmap>
 
     protected abstract string GetSpriteAll(ushort species, byte form, byte gender, uint formarg, bool shiny, EntityContext context);
     protected abstract string GetSpriteAllSecondary(ushort species, byte form, byte gender, uint formarg, bool shiny, EntityContext context);
+
+    /// <summary>
+    /// Last-resort sprite set to try when neither the primary nor secondary set has the sprite (e.g. newer species in classic mode).
+    /// </summary>
+    protected virtual string? GetSpriteAllTertiary(ushort species, byte form, byte gender, uint formarg, bool shiny, EntityContext context) => null;
     protected abstract string GetItemResourceName(int item);
     protected abstract Bitmap Unknown { get; }
     protected abstract Bitmap GetEggSprite(ushort species);
@@ -163,6 +168,8 @@ public abstract class SpriteBuilder : ISpriteBuilder<Bitmap>
             file = GetSpriteAllSecondary(species, form, gender, formarg, shiny, context);
             resource = (Bitmap?)Resources.ResourceManager.GetObject(file);
         }
+        if (resource is null && GetSpriteAllTertiary(species, form, gender, formarg, shiny, context) is { } tertiary)
+            resource = (Bitmap?)Resources.ResourceManager.GetObject(tertiary);
         return resource;
     }
 
@@ -177,6 +184,8 @@ public abstract class SpriteBuilder : ISpriteBuilder<Bitmap>
 
         // try again without form
         var baseImage = (Bitmap?)Resources.ResourceManager.GetObject(GetSpriteStringSpeciesOnly(species));
+        if (baseImage is null && GetSpriteAllTertiary(species, 0, 0, 0, false, context) is { } tertiary)
+            baseImage = (Bitmap?)Resources.ResourceManager.GetObject(tertiary);
         if (baseImage is null) // failed again
             return Unknown;
         return ImageUtil.LayerImage(baseImage, Unknown, 0, 0, UnknownFormTransparency);
