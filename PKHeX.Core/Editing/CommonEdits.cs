@@ -217,6 +217,9 @@ public static class CommonEdits
             if (pk.Format >= 3)
             {
                 pk.SetAbility(set.Ability);
+                // Preserve explicit ability IDs outside the species pool in formats that store the ID directly.
+                if (pk.Format >= 4 && set.Ability >= 0)
+                    pk.Ability = set.Ability;
                 pk.SetNature(set.Nature);
             }
 
