@@ -40,6 +40,7 @@ namespace PKHeX.WinForms
             Menu_Tools = new System.Windows.Forms.ToolStripMenuItem();
             Menu_Showdown = new System.Windows.Forms.ToolStripMenuItem();
             Menu_ShowdownImportPKM = new System.Windows.Forms.ToolStripMenuItem();
+            Menu_ShowdownImportParty = new System.Windows.Forms.ToolStripMenuItem();
             Menu_ShowdownExportPKM = new System.Windows.Forms.ToolStripMenuItem();
             Menu_ShowdownExportParty = new System.Windows.Forms.ToolStripMenuItem();
             Menu_ShowdownExportCurrentBox = new System.Windows.Forms.ToolStripMenuItem();
@@ -158,7 +159,7 @@ namespace PKHeX.WinForms
             // 
             // Menu_Showdown
             // 
-            Menu_Showdown.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { Menu_ShowdownImportPKM, toolStripSeparator8, Menu_ShowdownExportPKM, Menu_ShowdownExportParty, Menu_ShowdownExportCurrentBox });
+            Menu_Showdown.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { Menu_ShowdownImportPKM, Menu_ShowdownImportParty, toolStripSeparator8, Menu_ShowdownExportPKM, Menu_ShowdownExportParty, Menu_ShowdownExportCurrentBox });
             Menu_Showdown.Image = Properties.Resources.showdown;
             Menu_Showdown.Name = "Menu_Showdown";
             Menu_Showdown.Size = new System.Drawing.Size(180, 22);
@@ -173,6 +174,12 @@ namespace PKHeX.WinForms
             Menu_ShowdownImportPKM.Size = new System.Drawing.Size(264, 22);
             Menu_ShowdownImportPKM.Text = "Import Set from Clipboard";
             Menu_ShowdownImportPKM.Click += ClickShowdownImportPKM;
+
+            Menu_ShowdownImportParty.Image = Properties.Resources.import;
+            Menu_ShowdownImportParty.Name = "Menu_ShowdownImportParty";
+            Menu_ShowdownImportParty.Size = new System.Drawing.Size(264, 22);
+            Menu_ShowdownImportParty.Text = "Import Party from Clipboard";
+            Menu_ShowdownImportParty.Click += ClickShowdownImportParty;
             // 
             // Menu_ShowdownExportPKM
             // 
@@ -571,6 +578,7 @@ namespace PKHeX.WinForms
         private System.Windows.Forms.ToolStripMenuItem Menu_Showdown;
         private System.Windows.Forms.ToolStripMenuItem Menu_ShowdownExportPKM;
         private System.Windows.Forms.ToolStripMenuItem Menu_ShowdownImportPKM;
+        private System.Windows.Forms.ToolStripMenuItem Menu_ShowdownImportParty;
         private System.Windows.Forms.ToolStripMenuItem Menu_ShowdownExportParty;
         private System.Windows.Forms.ToolStripMenuItem Menu_Folder;
         private System.Windows.Forms.ToolStripMenuItem Menu_Data;

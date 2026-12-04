@@ -730,6 +730,7 @@ Main.Menu_ShowdownExportCurrentBox=导出当前盒子到剪贴板
 Main.Menu_ShowdownExportParty=导出同行队伍到剪贴板
 Main.Menu_ShowdownExportPKM=导出宝可梦到剪贴板
 Main.Menu_ShowdownImportPKM=从剪贴板导入宝可梦
+Main.Menu_ShowdownImportParty=从剪贴板导入队伍
 Main.Menu_Tools=工具
 Main.Menu_Troubleshooting=疑难解答
 Main.Menu_Undo=撤销最后的改动

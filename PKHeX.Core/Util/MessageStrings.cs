@@ -112,6 +112,9 @@ public static class MessageStrings
 
     public static string MsgSimulatorFailClipboard { get; set; } = "Set data not found in clipboard.";
     public static string MsgSimulatorLoad { get; set; } = "Import this set?";
+    public static string MsgSimulatorLoadParty { get; set; } = "Replace your current party with the Pokémon listed below?";
+    public static string MsgSimulatorPartyTooLarge { get; set; } = "A party can contain at most {0} Pokémon.";
+    public static string MsgSimulatorPartyUnsupportedSpecies { get; set; } = "This save format does not support {0}.";
     public static string MsgSimulatorInvalid { get; set; } = "Invalid lines detected:";
     public static string MsgSimulatorExportBadFields { get; set; } = "Fix data before exporting.";
     public static string MsgSimulatorExportFail { get; set; } = "Try exporting again.";

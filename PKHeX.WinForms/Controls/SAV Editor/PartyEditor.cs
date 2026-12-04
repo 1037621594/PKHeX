@@ -79,10 +79,11 @@ public partial class PartyEditor : UserControl, ISlotViewer<PictureBox>
         if (index < 0)
             return;
 
-        if (type == SlotTouchType.Delete)
+        if (type is SlotTouchType.Delete or SlotTouchType.Undo or SlotTouchType.Redo)
         {
             ResetSlots();
-            return;
+            if (type == SlotTouchType.Delete)
+                return;
         }
 
         var pb = SlotPictureBoxes[index];

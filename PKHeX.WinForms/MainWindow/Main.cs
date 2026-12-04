@@ -468,19 +468,76 @@ public partial class Main : Form
         if (DialogResult.Yes != WinFormsUtil.Prompt(MessageBoxButtons.YesNo, MsgSimulatorLoad, reformatted))
             return;
 
-        var invalid = set.InvalidLines;
-        if (invalid.Count != 0)
-        {
-            var localization = BattleTemplateParseErrorLocalization.Get(CurrentLanguage);
-            var sb = new System.Text.StringBuilder();
-            foreach (var line in invalid)
-            {
-                var error = line.Humanize(localization);
-                sb.AppendLine(error);
-            }
-            WinFormsUtil.Alert(MsgSimulatorInvalid, sb.ToString());
-        }
+        AlertShowdownInvalidLines(set.InvalidLines);
         PKME_Tabs.LoadShowdownSet(set);
+    }
+
+    private void ClickShowdownImportParty(object sender, EventArgs e)
+    {
+        var sav = C_SAV.SAV;
+        if (!sav.HasParty)
+            return;
+
+        var text = Clipboard.GetText();
+        if (string.IsNullOrWhiteSpace(text))
+        { WinFormsUtil.Alert(MsgClipboardFailRead); return; }
+
+        var remaining = (BattleTemplateTeams.TryGetSetLines(text, out var team) ? team : text).AsSpan().Trim();
+        const int capacity = 6;
+        var sets = new List<ShowdownSet>(capacity);
+        var language = (int)Language.GetLanguageValue(Settings.Startup.Language);
+        while (!remaining.IsEmpty)
+        {
+            var set = ShowdownParsing.GetShowdownSet(remaining, out int consumed);
+            if (set.Species == 0)
+            { WinFormsUtil.Alert(MsgSimulatorFailClipboard); return; }
+            if (sets.Count == capacity)
+            { WinFormsUtil.Alert(string.Format(MsgSimulatorPartyTooLarge, capacity)); return; }
+            if (set.Species > sav.MaxSpeciesID)
+            {
+                var species = SpeciesName.GetSpeciesName(set.Species, language);
+                WinFormsUtil.Alert(string.Format(MsgSimulatorPartyUnsupportedSpecies, species));
+                return;
+            }
+            sets.Add(set);
+            remaining = remaining[consumed..].TrimStart();
+        }
+
+        if (sets.Count == 0)
+        { WinFormsUtil.Alert(MsgSimulatorFailClipboard); return; }
+
+        var names = string.Join(Environment.NewLine, sets.Select(set => SpeciesName.GetSpeciesName(set.Species, language)));
+        if (WinFormsUtil.Prompt(MessageBoxButtons.YesNo, MsgSimulatorLoadParty, names) != DialogResult.Yes)
+            return;
+
+        AlertShowdownInvalidLines(sets.SelectMany(set => set.InvalidLines));
+        var party = new List<PKM>(sets.Count);
+        foreach (var set in sets)
+        {
+            var pk = sav.BlankPKM;
+            sav.ApplyTo(pk);
+            pk.Species = set.Species;
+            pk.Form = set.Form;
+            if (pk.Format >= 3)
+                pk.RefreshAbility(0);
+            pk.ApplySetDetails(set);
+            party.Add(pk);
+        }
+
+        using var change = C_SAV.EditEnv.Slots.Changelog.Begin(new SlotInfoParty(0));
+        sav.PartyData = party;
+        change.Commit();
+        sav.State.Edited = true;
+        C_SAV.SetParty();
+        C_SAV.UpdateUndoRedo();
+    }
+
+    private static void AlertShowdownInvalidLines(IEnumerable<BattleTemplateParseError> invalid)
+    {
+        var localization = BattleTemplateParseErrorLocalization.Get(CurrentLanguage);
+        var errors = string.Join(Environment.NewLine, invalid.Select(line => line.Humanize(localization)));
+        if (errors.Length != 0)
+            WinFormsUtil.Alert(MsgSimulatorInvalid, errors);
     }
 
     private void ClickShowdownExportPKM(object sender, EventArgs e)
@@ -779,7 +836,7 @@ public partial class Main : Form
         TryBackupExportCheck(sav, path);
         CheckLoadPath(path);
 
-        Menu_ShowdownExportParty.Visible = sav.HasParty;
+        Menu_ShowdownImportParty.Visible = Menu_ShowdownExportParty.Visible = sav.HasParty;
         Menu_ShowdownExportCurrentBox.Visible = sav.HasBox;
 
         Settings.Startup.LoadSaveFile(path);
