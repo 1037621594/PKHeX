@@ -475,43 +475,107 @@ public partial class Main : Form
     private void ClickShowdownImportParty(object sender, EventArgs e)
     {
         var sav = C_SAV.SAV;
-        if (!sav.HasParty)
+        if (!sav.HasParty || !TryGetShowdownSetsFromClipboard(6, MsgSimulatorPartyTooLarge, out var sets))
             return;
 
-        var text = Clipboard.GetText();
-        if (string.IsNullOrWhiteSpace(text))
-        { WinFormsUtil.Alert(MsgClipboardFailRead); return; }
-
-        var remaining = (BattleTemplateTeams.TryGetSetLines(text, out var team) ? team : text).AsSpan().Trim();
-        const int capacity = 6;
-        var sets = new List<ShowdownSet>(capacity);
         var language = (int)Language.GetLanguageValue(Settings.Startup.Language);
-        while (!remaining.IsEmpty)
-        {
-            var set = ShowdownParsing.GetShowdownSet(remaining, out int consumed);
-            if (set.Species == 0)
-            { WinFormsUtil.Alert(MsgSimulatorFailClipboard); return; }
-            if (sets.Count == capacity)
-            { WinFormsUtil.Alert(string.Format(MsgSimulatorPartyTooLarge, capacity)); return; }
-            if (set.Species > sav.MaxSpeciesID)
-            {
-                var species = SpeciesName.GetSpeciesName(set.Species, language);
-                WinFormsUtil.Alert(string.Format(MsgSimulatorPartyUnsupportedSpecies, species));
-                return;
-            }
-            sets.Add(set);
-            remaining = remaining[consumed..].TrimStart();
-        }
-
-        if (sets.Count == 0)
-        { WinFormsUtil.Alert(MsgSimulatorFailClipboard); return; }
-
         var names = string.Join(Environment.NewLine, sets.Select(set => SpeciesName.GetSpeciesName(set.Species, language)));
         if (WinFormsUtil.Prompt(MessageBoxButtons.YesNo, MsgSimulatorLoadParty, names) != DialogResult.Yes)
             return;
 
         AlertShowdownInvalidLines(sets.SelectMany(set => set.InvalidLines));
-        var party = new List<PKM>(sets.Count);
+        var party = CreateShowdownPKMs(sav, sets);
+
+        using var change = C_SAV.EditEnv.Slots.Changelog.Begin(new SlotInfoParty(0));
+        sav.PartyData = party;
+        change.Commit();
+        sav.State.Edited = true;
+        C_SAV.SetParty();
+        C_SAV.UpdateUndoRedo();
+    }
+
+    private void ClickShowdownImportCurrentBox(object sender, EventArgs e)
+    {
+        var sav = C_SAV.SAV;
+        if (!sav.HasBox || !TryGetShowdownSetsFromClipboard(sav.BoxSlotCount, MsgSimulatorBoxTooLarge, out var sets))
+            return;
+
+        var language = (int)Language.GetLanguageValue(Settings.Startup.Language);
+        var names = string.Join(Environment.NewLine, sets.Select(set => SpeciesName.GetSpeciesName(set.Species, language)));
+        if (WinFormsUtil.Prompt(MessageBoxButtons.YesNo, MsgSimulatorLoadBox, names) != DialogResult.Yes)
+            return;
+
+        AlertShowdownInvalidLines(sets.SelectMany(set => set.InvalidLines));
+        var box = C_SAV.CurrentBox;
+        var pokemon = CreateShowdownPKMs(sav, sets);
+        while (pokemon.Count < sav.BoxSlotCount)
+            pokemon.Add(sav.BlankPKM);
+
+        var slots = new List<ISlotInfo>(sav.BoxSlotCount);
+        for (int slot = 0; slot < sav.BoxSlotCount; slot++)
+        {
+            if (!sav.IsBoxSlotOverwriteProtected(box, slot))
+                slots.Add(new SlotInfoBox(box, slot, sav));
+        }
+        if (slots.Count == 0)
+        {
+            WinFormsUtil.Alert(string.Format(MsgSaveBoxImportSkippedLocked, sav.BoxSlotCount));
+            return;
+        }
+
+        using var change = C_SAV.EditEnv.Slots.Changelog.Begin(slots);
+        sav.SetBoxData(pokemon, box);
+        change.Commit();
+
+        sav.State.Edited = true;
+        C_SAV.SetPKMBoxes();
+        C_SAV.UpdateBoxViewers();
+        C_SAV.UpdateUndoRedo();
+        int skipped = sav.BoxSlotCount - slots.Count;
+        if (skipped != 0)
+            WinFormsUtil.Alert(string.Format(MsgSaveBoxImportSkippedLocked, skipped));
+    }
+
+    private bool TryGetShowdownSetsFromClipboard(int capacity, string tooLargeMessage, out List<ShowdownSet> sets)
+    {
+        sets = new List<ShowdownSet>(capacity);
+        if (!Clipboard.ContainsText())
+        { WinFormsUtil.Alert(MsgClipboardFailRead); return false; }
+
+        var text = Clipboard.GetText();
+        if (string.IsNullOrWhiteSpace(text))
+        { WinFormsUtil.Alert(MsgClipboardFailRead); return false; }
+
+        var remaining = (BattleTemplateTeams.TryGetSetLines(text, out var team) ? team : text).AsSpan().Trim();
+        var sav = C_SAV.SAV;
+        var language = (int)Language.GetLanguageValue(Settings.Startup.Language);
+        while (!remaining.IsEmpty)
+        {
+            var set = ShowdownParsing.GetShowdownSet(remaining, out int consumed);
+            if (set.Species == 0)
+            { WinFormsUtil.Alert(MsgSimulatorFailClipboard); return false; }
+            if (sets.Count == capacity)
+            { WinFormsUtil.Alert(string.Format(tooLargeMessage, capacity)); return false; }
+            if (set.Species > sav.MaxSpeciesID)
+            {
+                var species = SpeciesName.GetSpeciesName(set.Species, language);
+                WinFormsUtil.Alert(string.Format(MsgSimulatorPartyUnsupportedSpecies, species));
+                return false;
+            }
+            sets.Add(set);
+            remaining = remaining[consumed..].TrimStart();
+        }
+
+        if (sets.Count != 0)
+            return true;
+
+        WinFormsUtil.Alert(MsgSimulatorFailClipboard);
+        return false;
+    }
+
+    private static List<PKM> CreateShowdownPKMs(SaveFile sav, IEnumerable<ShowdownSet> sets)
+    {
+        var result = new List<PKM>();
         foreach (var set in sets)
         {
             var pk = sav.BlankPKM;
@@ -521,15 +585,9 @@ public partial class Main : Form
             if (pk.Format >= 3)
                 pk.RefreshAbility(0);
             pk.ApplySetDetails(set);
-            party.Add(pk);
+            result.Add(pk);
         }
-
-        using var change = C_SAV.EditEnv.Slots.Changelog.Begin(new SlotInfoParty(0));
-        sav.PartyData = party;
-        change.Commit();
-        sav.State.Edited = true;
-        C_SAV.SetParty();
-        C_SAV.UpdateUndoRedo();
+        return result;
     }
 
     private static void AlertShowdownInvalidLines(IEnumerable<BattleTemplateParseError> invalid)
@@ -837,7 +895,7 @@ public partial class Main : Form
         CheckLoadPath(path);
 
         Menu_ShowdownImportParty.Visible = Menu_ShowdownExportParty.Visible = sav.HasParty;
-        Menu_ShowdownExportCurrentBox.Visible = sav.HasBox;
+        Menu_ShowdownImportCurrentBox.Visible = Menu_ShowdownExportCurrentBox.Visible = sav.HasBox;
 
         Settings.Startup.LoadSaveFile(path);
         if (Settings.Sounds.PlaySoundSAVLoad)

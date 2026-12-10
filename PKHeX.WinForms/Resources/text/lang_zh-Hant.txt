@@ -729,6 +729,7 @@ Main.Menu_Showdown=剪貼板操作
 Main.Menu_ShowdownExportCurrentBox=匯出當前盒子至剪貼簿
 Main.Menu_ShowdownExportParty=匯出同行隊伍到剪貼簿
 Main.Menu_ShowdownImportParty=從剪貼簿匯入隊伍
+Main.Menu_ShowdownImportCurrentBox=從剪貼簿匯入當前盒子
 Main.Menu_ShowdownExportPKM=匯出寶可夢到剪貼簿
 Main.Menu_ShowdownImportPKM=從剪貼板導入寶可夢
 Main.Menu_Tools=工具

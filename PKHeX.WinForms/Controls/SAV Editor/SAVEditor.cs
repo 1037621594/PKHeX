@@ -399,12 +399,16 @@ public partial class SAVEditor : UserControl, ISlotViewer<PictureBox>, ISaveFile
     public void ClickUndo()
     {
         EditEnv.Slots.Undo();
+        SetPKMBoxes();
+        UpdateBoxViewers(all: true);
         UpdateUndoRedo();
     }
 
     public void ClickRedo()
     {
         EditEnv.Slots.Redo();
+        SetPKMBoxes();
+        UpdateBoxViewers(all: true);
         UpdateUndoRedo();
     }
 
