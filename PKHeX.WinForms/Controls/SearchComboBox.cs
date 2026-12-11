@@ -26,15 +26,49 @@ public class SearchComboBox : ComboBox
     /// </summary>
     public event EventHandler<SearchRequestedEventArgs>? SearchRequested;
 
+    private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_LBUTTONDBLCLK = 0x0203;
+
     protected override void WndProc(ref Message m)
     {
-        // Swallow the request to show the native list; the handler shows a richer picker instead.
-        if (m.Msg == CB_SHOWDROPDOWN && m.WParam != IntPtr.Zero && DropDownRequested is not null)
+        if (DropDownRequested is not null)
         {
-            DropDownRequested.Invoke(this, EventArgs.Empty);
-            return;
+            // A mouse click on the arrow button opens the list inside the native control without sending CB_SHOWDROPDOWN,
+            // so it has to be intercepted here. For the editable style, clicks on the text area go to the child edit window
+            // and never reach this procedure, so any click seen here is on the button.
+            if (m.Msg is WM_LBUTTONDOWN or WM_LBUTTONDBLCLK)
+            {
+                Focus();
+                RequestDropDown();
+                return;
+            }
+
+            // Swallow programmatic requests to show the native list as well (e.g. DroppedDown = true).
+            if (m.Msg == CB_SHOWDROPDOWN && m.WParam != IntPtr.Zero)
+            {
+                RequestDropDown();
+                return;
+            }
         }
         base.WndProc(ref m);
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        // F4 and Alt+Down open the native list.
+        if (DropDownRequested is not null && keyData is Keys.F4 or (Keys.Alt | Keys.Down))
+        {
+            RequestDropDown();
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    private void RequestDropDown()
+    {
+        // Deferred so that the picker does not open (modally) in the middle of the mouse button / key message.
+        if (IsHandleCreated)
+            BeginInvoke(() => DropDownRequested?.Invoke(this, EventArgs.Empty));
     }
 
     protected override void OnKeyPress(KeyPressEventArgs e)
