@@ -39,6 +39,13 @@ public partial class Main : Form
         FormInitializeSecond();
     }
 
+    protected override void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        // The layout is designed for this size (already DPI-scaled at this point); only allow growing from here.
+        MinimumSize = Size;
+    }
+
     #region Important Variables
     public static string CurrentLanguage
     {

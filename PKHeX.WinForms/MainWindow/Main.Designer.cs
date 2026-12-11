@@ -382,6 +382,7 @@ namespace PKHeX.WinForms
             // splitContainer1
             // 
             splitContainer1.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer1.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainer1.Location = new System.Drawing.Point(0, 0);
             splitContainer1.Margin = new System.Windows.Forms.Padding(8);
             splitContainer1.Name = "splitContainer1";
@@ -471,6 +472,7 @@ namespace PKHeX.WinForms
             // splitContainer2
             // 
             splitContainer2.Dock = System.Windows.Forms.DockStyle.Fill;
+            splitContainer2.FixedPanel = System.Windows.Forms.FixedPanel.Panel1;
             splitContainer2.IsSplitterFixed = true;
             splitContainer2.Location = new System.Drawing.Point(0, 0);
             splitContainer2.Margin = new System.Windows.Forms.Padding(0);
@@ -543,11 +545,11 @@ namespace PKHeX.WinForms
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
             ClientSize = new System.Drawing.Size(864, 409);
             Controls.Add(splitContainer2);
-            FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
+            FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
             Icon = Properties.Resources.Icon;
             KeyPreview = true;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            MaximizeBox = false;
+            MaximizeBox = true;
             Name = "Main";
             StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             Text = "PKHeX";
