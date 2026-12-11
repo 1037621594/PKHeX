@@ -11,18 +11,40 @@ namespace PKHeX.WinForms.Controls;
 /// Move picker shown in place of the native combo box drop-down list.
 /// </summary>
 /// <remarks>
-/// Displays extra move information (type, category, power, accuracy, PP and description), and supports searching and sorting.
+/// Displays extra move information (type, category, power, accuracy, PP and description),
+/// and supports searching, filtering (type / category) and sorting.
 /// </remarks>
 public sealed class MovePickerForm : Form
 {
+    private const int SortIndex = 0;
+    private const int SortPower = 1;
+    private const int SortAccuracy = 2;
+    private const int SortPP = 3;
+    private const int SortName = 4;
+    private const int SortCategory = 5;
+    private const int SortType = 6;
+
+    private const int ColumnIndex = 0;
+    private const int ColumnType = 1;
+    private const int ColumnName = 2;
+    private const int ColumnCategory = 3;
+    private const int ColumnPower = 4;
+    private const int ColumnAccuracy = 5;
+    private const int ColumnPP = 6;
+    private const int ColumnDescription = 7;
+
     private readonly TextBox TB_Search = new();
     private readonly ComboBox CB_Sort = new();
     private readonly CheckBox CHK_Descending = new();
+    private readonly ComboBox CB_Type = new();
+    private readonly ComboBox CB_Category = new();
     private readonly DataGridView DGV = new();
     private readonly Label L_Detail = new();
 
     private readonly List<Entry> Entries;
     private readonly Dictionary<byte, Bitmap?> TypeIcons = [];
+    private readonly List<byte> TypeFilter = [];
+    private readonly List<string> CategoryFilter = [];
     private List<Entry> Displayed = [];
 
     private bool updating;
@@ -61,29 +83,40 @@ public sealed class MovePickerForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         KeyPreview = true;
-        ClientSize = new Size(820, 480);
-        MinimumSize = new Size(560, 320);
+        ClientSize = new Size(900, 500);
+        MinimumSize = new Size(620, 340);
 
         var top = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 34,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
+            WrapContents = true,
             Padding = new Padding(6, 6, 6, 4),
         };
 
         var lblSearch = new Label { Text = "搜索", AutoSize = true, Margin = new Padding(0, 4, 4, 0) };
-        TB_Search.Width = 240;
+        TB_Search.Width = 200;
         TB_Search.Margin = new Padding(0, 0, 12, 0);
         TB_Search.TextChanged += (_, _) => ApplyFilter();
 
+        var lblType = new Label { Text = "属性", AutoSize = true, Margin = new Padding(0, 4, 4, 0) };
+        CB_Type.DropDownStyle = ComboBoxStyle.DropDownList;
+        CB_Type.Width = 90;
+        CB_Type.Margin = new Padding(0, 0, 12, 0);
+
+        var lblCategory = new Label { Text = "分类", AutoSize = true, Margin = new Padding(0, 4, 4, 0) };
+        CB_Category.DropDownStyle = ComboBoxStyle.DropDownList;
+        CB_Category.Width = 90;
+        CB_Category.Margin = new Padding(0, 0, 12, 0);
+
         var lblSort = new Label { Text = "排序", AutoSize = true, Margin = new Padding(0, 4, 4, 0) };
         CB_Sort.DropDownStyle = ComboBoxStyle.DropDownList;
-        CB_Sort.Width = 110;
+        CB_Sort.Width = 90;
         CB_Sort.Margin = new Padding(0, 0, 6, 0);
-        CB_Sort.Items.AddRange(new object[] { "编号", "威力", "命中", "PP", "名称", "分类" });
-        CB_Sort.SelectedIndex = 0;
+        CB_Sort.Items.AddRange(new object[] { "编号", "威力", "命中", "PP", "名称", "分类", "属性" });
+        CB_Sort.SelectedIndex = SortIndex;
         CB_Sort.SelectedIndexChanged += CB_Sort_SelectedIndexChanged;
 
         CHK_Descending.Text = "降序";
@@ -93,13 +126,18 @@ public sealed class MovePickerForm : Form
 
         var lblHint = new Label
         {
-            Text = "单击选择 · 回车确认 · Esc 取消",
+            Text = "单击选择 · 回车确认 · Esc 取消 · 点击列头排序",
             AutoSize = true,
             Margin = new Padding(0, 4, 0, 0),
             ForeColor = SystemColors.GrayText,
         };
 
-        top.Controls.AddRange(new Control[] { lblSearch, TB_Search, lblSort, CB_Sort, CHK_Descending, lblHint });
+        top.Controls.AddRange(new Control[] { lblSearch, TB_Search, lblType, CB_Type, lblCategory, CB_Category, lblSort, CB_Sort, CHK_Descending, lblHint });
+
+        PopulateFilterSources();
+        // Subscribed after the initial selection is set, so that populating the list does not trigger a refresh.
+        CB_Type.SelectedIndexChanged += (_, _) => ApplyFilter();
+        CB_Category.SelectedIndexChanged += (_, _) => ApplyFilter();
 
         DGV.Dock = DockStyle.Fill;
         DGV.ReadOnly = true;
@@ -114,16 +152,17 @@ public sealed class MovePickerForm : Form
         DGV.DefaultCellStyle.WrapMode = DataGridViewTriState.False;
         DGV.CellClick += DGV_CellClick;
         DGV.CellMouseEnter += DGV_CellMouseEnter;
+        DGV.ColumnHeaderMouseClick += DGV_ColumnHeaderMouseClick;
         DGV.SelectionChanged += (_, _) => UpdateDetailFromCurrentRow();
 
         DGV.Columns.AddRange(
-            new DataGridViewTextBoxColumn { HeaderText = "编号", Width = 52, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewImageColumn { HeaderText = "属性", Width = 44, ImageLayout = DataGridViewImageCellLayout.Zoom, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "名称", Width = 132, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "分类", Width = 50, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "威力", Width = 50, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "命中", Width = 50, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "PP", Width = 44, SortMode = DataGridViewColumnSortMode.NotSortable },
+            new DataGridViewTextBoxColumn { HeaderText = "编号", Width = 52, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewImageColumn { HeaderText = "属性", Width = 44, ImageLayout = DataGridViewImageCellLayout.Zoom, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewTextBoxColumn { HeaderText = "名称", Width = 132, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewTextBoxColumn { HeaderText = "分类", Width = 50, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewTextBoxColumn { HeaderText = "威力", Width = 50, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewTextBoxColumn { HeaderText = "命中", Width = 50, SortMode = DataGridViewColumnSortMode.Programmatic },
+            new DataGridViewTextBoxColumn { HeaderText = "PP", Width = 44, SortMode = DataGridViewColumnSortMode.Programmatic },
             new DataGridViewTextBoxColumn { HeaderText = "说明", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 180, SortMode = DataGridViewColumnSortMode.NotSortable });
 
         L_Detail.Dock = DockStyle.Bottom;
@@ -139,6 +178,60 @@ public sealed class MovePickerForm : Form
 
         ResumeLayout(false);
     }
+
+    /// <summary>
+    /// Fills the type and category filter lists with the values that are actually present in the move list.
+    /// </summary>
+    private void PopulateFilterSources()
+    {
+        var types = GameInfo.Strings.Types;
+
+        CB_Type.Items.Add("全部属性");
+        for (byte type = 0; type < 18; type++)
+        {
+            if (type >= types.Count || string.IsNullOrEmpty(types[type]))
+                continue;
+            if (!ContainsType(type))
+                continue;
+
+            TypeFilter.Add(type);
+            CB_Type.Items.Add(types[type]);
+        }
+        CB_Type.SelectedIndex = 0;
+
+        CB_Category.Items.Add("全部分类");
+        foreach (var entry in Entries)
+        {
+            var category = entry.Detail?.Category;
+            if (string.IsNullOrEmpty(category) || CategoryFilter.Contains(category))
+                continue;
+
+            CategoryFilter.Add(category);
+        }
+        CategoryFilter.Sort((a, b) => GetCategoryOrder(a).CompareTo(GetCategoryOrder(b)));
+        foreach (var category in CategoryFilter)
+            CB_Category.Items.Add(category);
+        CB_Category.SelectedIndex = 0;
+    }
+
+    private bool ContainsType(byte type)
+    {
+        foreach (var entry in Entries)
+        {
+            if (entry.Type == type)
+                return true;
+        }
+        return false;
+    }
+
+    private static int GetCategoryOrder(string category) => category switch
+    {
+        "物理" => 0,
+        "特殊" => 1,
+        "变化" => 2,
+        "极巨" => 3,
+        _ => 9,
+    };
 
     /// <summary>
     /// Positions the picker right below the <paramref name="anchor"/> control, clamped to the screen.
@@ -184,7 +277,7 @@ public sealed class MovePickerForm : Form
 
         // Damaging stats are most useful when the strongest value is shown first.
         updating = true;
-        CHK_Descending.Checked = CB_Sort.SelectedIndex is 1 or 2;
+        CHK_Descending.Checked = CB_Sort.SelectedIndex is SortPower or SortAccuracy;
         updating = false;
 
         ApplyFilter();
@@ -197,12 +290,52 @@ public sealed class MovePickerForm : Form
         ApplyFilter();
     }
 
+    private void DGV_ColumnHeaderMouseClick(object? sender, DataGridViewCellMouseEventArgs e)
+    {
+        var sort = e.ColumnIndex switch
+        {
+            ColumnIndex => SortIndex,
+            ColumnType => SortType,
+            ColumnName => SortName,
+            ColumnCategory => SortCategory,
+            ColumnPower => SortPower,
+            ColumnAccuracy => SortAccuracy,
+            ColumnPP => SortPP,
+            _ => -1,
+        };
+        if (sort < 0)
+            return;
+
+        updating = true;
+        if (CB_Sort.SelectedIndex == sort)
+        {
+            CHK_Descending.Checked = !CHK_Descending.Checked;
+        }
+        else
+        {
+            CB_Sort.SelectedIndex = sort;
+            CHK_Descending.Checked = sort is SortPower or SortAccuracy;
+        }
+        updating = false;
+
+        ApplyFilter();
+    }
+
     private void ApplyFilter()
     {
         var terms = TB_Search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var hasType = CB_Type.SelectedIndex > 0;
+        var type = hasType ? TypeFilter[CB_Type.SelectedIndex - 1] : (byte)0;
+        var hasCategory = CB_Category.SelectedIndex > 0;
+        var category = hasCategory ? CategoryFilter[CB_Category.SelectedIndex - 1] : string.Empty;
+
         var list = new List<Entry>(Entries.Count);
         foreach (var entry in Entries)
         {
+            if (hasType && entry.Type != type)
+                continue;
+            if (hasCategory && entry.Detail?.Category != category)
+                continue;
             if (Matches(entry, terms))
                 list.Add(entry);
         }
@@ -223,11 +356,12 @@ public sealed class MovePickerForm : Form
 
     private static int Compare(Entry a, Entry b, int sort) => sort switch
     {
-        1 => (a.Detail?.PowerValue ?? 0).CompareTo(b.Detail?.PowerValue ?? 0),
-        2 => (a.Detail?.AccuracyValue ?? 0).CompareTo(b.Detail?.AccuracyValue ?? 0),
-        3 => (a.Detail?.PPValue ?? 0).CompareTo(b.Detail?.PPValue ?? 0),
-        4 => string.CompareOrdinal(a.Name, b.Name),
-        5 => (a.Detail?.CategoryOrder ?? 9).CompareTo(b.Detail?.CategoryOrder ?? 9),
+        SortPower => (a.Detail?.PowerValue ?? 0).CompareTo(b.Detail?.PowerValue ?? 0),
+        SortAccuracy => (a.Detail?.AccuracyValue ?? 0).CompareTo(b.Detail?.AccuracyValue ?? 0),
+        SortPP => (a.Detail?.PPValue ?? 0).CompareTo(b.Detail?.PPValue ?? 0),
+        SortName => string.CompareOrdinal(a.Name, b.Name),
+        SortCategory => (a.Detail?.CategoryOrder ?? 9).CompareTo(b.Detail?.CategoryOrder ?? 9),
+        SortType => a.Type.CompareTo(b.Type),
         _ => a.Move.CompareTo(b.Move),
     };
 

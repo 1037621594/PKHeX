@@ -58,16 +58,23 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             m.CB_Move.SelectedIndexChanged += ValidateMove;
             m.CB_Move.Leave += ValidateComboBox2;
             m.CB_Move.Validating += ValidateComboBox;
-            m.CB_Move.DropDownRequested += ShowMovePicker;
-            m.CB_Move.SearchRequested += ShowMoveSearch;
+            if (m.CB_Move is SearchComboBox moveBox)
+            {
+                moveBox.DropDownRequested += ShowMovePicker;
+                moveBox.SearchRequested += ShowMoveSearch;
+            }
         }
-        foreach (var cb in new[] { CB_RelearnMove1, CB_RelearnMove2, CB_RelearnMove3, CB_RelearnMove4, CB_AlphaMastered })
+        foreach (var c in new Control[] { CB_RelearnMove1, CB_RelearnMove2, CB_RelearnMove3, CB_RelearnMove4, CB_AlphaMastered })
         {
+            if (c is not SearchComboBox cb)
+                continue;
             cb.DropDownRequested += ShowMovePicker;
             cb.SearchRequested += ShowMoveSearch;
         }
-        foreach (var cb in new[] { CB_HeldItem, CB_Ability })
+        foreach (var c in new Control[] { CB_HeldItem, CB_Ability })
         {
+            if (c is not SearchComboBox cb)
+                continue;
             cb.DropDownRequested += ShowComboPicker;
             cb.SearchRequested += ShowComboSearch;
         }
