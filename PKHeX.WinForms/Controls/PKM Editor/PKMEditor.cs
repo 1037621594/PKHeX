@@ -58,26 +58,15 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             m.CB_Move.SelectedIndexChanged += ValidateMove;
             m.CB_Move.Leave += ValidateComboBox2;
             m.CB_Move.Validating += ValidateComboBox;
-            if (m.CB_Move is SearchComboBox moveBox)
-            {
-                moveBox.DropDownRequested += ShowMovePicker;
-                moveBox.SearchRequested += ShowMoveSearch;
-            }
+            AttachMovePicker(m.CB_Move);
         }
-        foreach (var c in new Control[] { CB_RelearnMove1, CB_RelearnMove2, CB_RelearnMove3, CB_RelearnMove4, CB_AlphaMastered })
-        {
-            if (c is not SearchComboBox cb)
-                continue;
-            cb.DropDownRequested += ShowMovePicker;
-            cb.SearchRequested += ShowMoveSearch;
-        }
-        foreach (var c in new Control[] { CB_HeldItem, CB_Ability })
-        {
-            if (c is not SearchComboBox cb)
-                continue;
-            cb.DropDownRequested += ShowComboPicker;
-            cb.SearchRequested += ShowComboSearch;
-        }
+        AttachMovePicker(CB_RelearnMove1);
+        AttachMovePicker(CB_RelearnMove2);
+        AttachMovePicker(CB_RelearnMove3);
+        AttachMovePicker(CB_RelearnMove4);
+        AttachMovePicker(CB_AlphaMastered);
+        AttachComboPicker(CB_HeldItem);
+        AttachComboPicker(CB_Ability);
 
         Stats.MainEditor = this;
         LoadShowdownSet = LoadShowdownSetDefault;
@@ -1991,12 +1980,12 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
 
     private void ShowMovePicker(ComboBox cb, string search)
     {
-        if (!FieldsLoaded || !cb.Visible)
+        if (!cb.Visible)
             return;
 
         // Populating the legality-ordered list is deferred until the list is opened.
         var index = Array.FindIndex(Moves, z => z.CB_Move == cb);
-        if (index != -1 && !LegalMoveSource.Display.GetIsMoveBoxOrdered(index))
+        if (index != -1 && FieldsLoaded && !LegalMoveSource.Display.GetIsMoveBoxOrdered(index))
         {
             SetMoveDataSource(cb);
             LegalMoveSource.Display.SetIsMoveBoxOrdered(index, true);
@@ -2006,7 +1995,8 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         if (items.Count == 0)
             return;
 
-        using var picker = new MovePickerForm(items, (ushort)WinFormsUtil.GetIndex(cb), Entity.Context, CanLearnMove, search);
+        var context = FieldsLoaded ? Entity.Context : EntityContext.None;
+        using var picker = new MovePickerForm(items, (ushort)WinFormsUtil.GetIndex(cb), context, CanLearnMove, search);
         picker.ShowAt(cb);
 
         var owner = FindForm();
@@ -2019,6 +2009,62 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
     }
 
     private bool CanLearnMove(ushort move) => HaX || LegalMoveSource.Info.CanLearn(move);
+
+    /// <summary>
+    /// Hooks the move picker onto the combo box, regardless of whether the control is a <see cref="SearchComboBox"/>.
+    /// </summary>
+    private void AttachMovePicker(ComboBox cb)
+    {
+        if (cb is SearchComboBox box)
+        {
+            box.DropDownRequested += ShowMovePicker;
+            box.SearchRequested += ShowMoveSearch;
+            return;
+        }
+
+        AttachPickerFallback(cb, ShowMovePicker);
+    }
+
+    /// <summary>
+    /// Hooks the generic picker onto the combo box, regardless of whether the control is a <see cref="SearchComboBox"/>.
+    /// </summary>
+    private void AttachComboPicker(ComboBox cb)
+    {
+        if (cb is SearchComboBox box)
+        {
+            box.DropDownRequested += ShowComboPicker;
+            box.SearchRequested += ShowComboSearch;
+            return;
+        }
+
+        AttachPickerFallback(cb, ShowComboPicker);
+    }
+
+    /// <summary>
+    /// Fallback for a plain combo box: close the native list as soon as it opens, and route typed characters to the picker.
+    /// </summary>
+    private static void AttachPickerFallback(ComboBox cb, Action<ComboBox, string> show)
+    {
+        cb.DropDown += (_, _) =>
+        {
+            cb.DroppedDown = false;
+            cb.BeginInvoke(() => show(cb, string.Empty));
+        };
+
+        cb.KeyPress += (_, e) =>
+        {
+            // Backspace would edit the bound text; other control characters (Enter/Tab/Escape) do not modify it.
+            if (char.IsControl(e.KeyChar) && e.KeyChar is not '\b')
+                return;
+
+            e.Handled = true;
+            if (char.IsControl(e.KeyChar))
+                return;
+
+            var text = e.KeyChar.ToString();
+            cb.BeginInvoke(() => show(cb, text));
+        };
+    }
 
     /// <summary>
     /// Shows the generic picker (held item / ability) in place of the native combo box drop-down list.
@@ -2044,7 +2090,7 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
 
     private void ShowComboPicker(ComboBox cb, string search)
     {
-        if (!FieldsLoaded || !cb.Visible)
+        if (!cb.Visible)
             return;
 
         var items = GetComboItems(cb);
