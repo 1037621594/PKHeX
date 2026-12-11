@@ -58,7 +58,11 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             m.CB_Move.SelectedIndexChanged += ValidateMove;
             m.CB_Move.Leave += ValidateComboBox2;
             m.CB_Move.Validating += ValidateComboBox;
+            m.CB_Move.DropDownRequested += ShowMovePicker;
         }
+        foreach (var cb in Relearn)
+            cb.DropDownRequested += ShowMovePicker;
+        CB_AlphaMastered.DropDownRequested += ShowMovePicker;
 
         Stats.MainEditor = this;
         LoadShowdownSet = LoadShowdownSetDefault;
@@ -1945,6 +1949,60 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         c.DataSource = new BindingSource(LegalMoveSource.Display.DataSource, string.Empty);
         c.SelectedValue = index;
         FieldsLoaded = true;
+    }
+
+    /// <summary>
+    /// Shows the move picker in place of the native combo box drop-down list.
+    /// </summary>
+    private void ShowMovePicker(object? sender, EventArgs e)
+    {
+        if (sender is not ComboBox cb)
+            return;
+
+        // Defer out of the combo box window procedure, to avoid re-entrancy while showing a modal dialog.
+        cb.BeginInvoke(() => ShowMovePicker(cb));
+    }
+
+    private void ShowMovePicker(ComboBox cb)
+    {
+        if (!FieldsLoaded || !cb.Visible)
+            return;
+
+        // Populating the legality-ordered list is deferred until the list is opened.
+        var index = Array.FindIndex(Moves, z => z.CB_Move == cb);
+        if (index != -1 && !LegalMoveSource.Display.GetIsMoveBoxOrdered(index))
+        {
+            SetMoveDataSource(cb);
+            LegalMoveSource.Display.SetIsMoveBoxOrdered(index, true);
+        }
+
+        var items = GetComboItems(cb);
+        if (items.Count == 0)
+            return;
+
+        using var picker = new MovePickerForm(items, (ushort)WinFormsUtil.GetIndex(cb), Entity.Context, CanLearnMove);
+        picker.ShowAt(cb);
+
+        var owner = FindForm();
+        var result = owner is null ? picker.ShowDialog() : picker.ShowDialog(owner);
+        if (result != DialogResult.OK)
+            return;
+
+        cb.SelectedValue = (int)picker.SelectedMove;
+        cb.Focus();
+    }
+
+    private bool CanLearnMove(ushort move) => HaX || LegalMoveSource.Info.CanLearn(move);
+
+    private static List<ComboItem> GetComboItems(ComboBox cb)
+    {
+        var result = new List<ComboItem>(cb.Items.Count);
+        foreach (var item in cb.Items)
+        {
+            if (item is ComboItem comboItem)
+                result.Add(comboItem);
+        }
+        return result;
     }
 
     private void ValidateLocation(object sender, EventArgs e)

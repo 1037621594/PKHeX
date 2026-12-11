@@ -8,6 +8,7 @@ namespace PKHeX.WinForms.Controls;
 public partial class MoveChoice : UserControl
 {
     private EntityContext Context;
+    private readonly ToolTip Tip = new();
 
     public MoveChoice()
     {
@@ -29,8 +30,40 @@ public partial class MoveChoice : UserControl
             return;
         }
 
-        var type = MoveInfo.GetType((ushort)value, Context);
+        var type = MoveDetails.GetMoveType((ushort)value, Context);
         PB_Type.Image = TypeSpriteUtil.GetTypeSpriteIconSmall(type);
+    }
+
+    /// <summary>
+    /// Shows the extra move information (type, category, power, accuracy, PP and description) as a tooltip.
+    /// </summary>
+    private void UpdateMoveTip(int value)
+    {
+        if (value <= 0)
+        {
+            Tip.SetToolTip(CB_Move, string.Empty);
+            return;
+        }
+
+        var move = (ushort)value;
+        var names = GameInfo.Strings.Move;
+        var name = move < names.Count ? names[move] : move.ToString();
+
+        var types = GameInfo.Strings.Types;
+        var type = MoveDetails.GetMoveType(move, Context);
+        var typeName = type < types.Count ? types[type] : string.Empty;
+
+        var detail = MoveDetails.Get(move);
+        if (detail is null)
+        {
+            Tip.SetToolTip(CB_Move, $"{name}  #{move:000}  [{typeName}]");
+            return;
+        }
+
+        Tip.SetToolTip(CB_Move, string.Join(Environment.NewLine,
+            $"{name}  #{move:000}  [{typeName}]  {detail.EnglishName}",
+            $"分类: {detail.Category}    威力: {detail.Power}    命中: {detail.Accuracy}    PP: {detail.PP}",
+            detail.Description));
     }
 
     private static void LoadClamp(ComboBox cb, int value)
@@ -67,5 +100,6 @@ public partial class MoveChoice : UserControl
     {
         var value = WinFormsUtil.GetIndex(CB_Move);
         UpdateTypeSprite(value);
+        UpdateMoveTip(value);
     }
 }
