@@ -31,7 +31,7 @@ namespace PKHeX.WinForms.Controls
             PB_Triangle = new System.Windows.Forms.PictureBox();
             TB_PP = new System.Windows.Forms.MaskedTextBox();
             CB_PPUps = new System.Windows.Forms.ComboBox();
-            CB_Move = new MoveComboBox();
+            CB_Move = new SearchComboBox();
             FLP_Move = new System.Windows.Forms.FlowLayoutPanel();
             PB_Type = new System.Windows.Forms.PictureBox();
             ((System.ComponentModel.ISupportInitialize)PB_Triangle).BeginInit();
@@ -136,7 +136,7 @@ namespace PKHeX.WinForms.Controls
         private System.Windows.Forms.MaskedTextBox TB_PP;
         internal System.Windows.Forms.ComboBox CB_PPUps;
         private System.Windows.Forms.FlowLayoutPanel FLP_Move;
-        internal MoveComboBox CB_Move;
+        internal SearchComboBox CB_Move;
         private System.Windows.Forms.PictureBox PB_Type;
     }
 }

@@ -34,7 +34,7 @@ public sealed class MovePickerForm : Form
 
     private sealed record Entry(ushort Move, string Name, byte Type, MoveDetail? Detail, bool Legal);
 
-    public MovePickerForm(IReadOnlyList<ComboItem> moves, ushort current, EntityContext context, Func<ushort, bool>? isLegal = null)
+    public MovePickerForm(IReadOnlyList<ComboItem> moves, ushort current, EntityContext context, Func<ushort, bool>? isLegal = null, string initialSearch = "")
     {
         SelectedMove = current;
         Entries = new List<Entry>(moves.Count);
@@ -46,6 +46,7 @@ public sealed class MovePickerForm : Form
         }
 
         InitializeComponent();
+        TB_Search.Text = initialSearch;
         ApplyFilter();
     }
 
@@ -158,6 +159,7 @@ public sealed class MovePickerForm : Form
     {
         base.OnShown(e);
         TB_Search.Focus();
+        TB_Search.SelectionStart = TB_Search.Text.Length;
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

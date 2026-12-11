@@ -59,10 +59,18 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             m.CB_Move.Leave += ValidateComboBox2;
             m.CB_Move.Validating += ValidateComboBox;
             m.CB_Move.DropDownRequested += ShowMovePicker;
+            m.CB_Move.SearchRequested += ShowMoveSearch;
         }
-        foreach (var cb in Relearn)
+        foreach (var cb in new[] { CB_RelearnMove1, CB_RelearnMove2, CB_RelearnMove3, CB_RelearnMove4, CB_AlphaMastered })
+        {
             cb.DropDownRequested += ShowMovePicker;
-        CB_AlphaMastered.DropDownRequested += ShowMovePicker;
+            cb.SearchRequested += ShowMoveSearch;
+        }
+        foreach (var cb in new[] { CB_HeldItem, CB_Ability })
+        {
+            cb.DropDownRequested += ShowComboPicker;
+            cb.SearchRequested += ShowComboSearch;
+        }
 
         Stats.MainEditor = this;
         LoadShowdownSet = LoadShowdownSetDefault;
@@ -1960,10 +1968,21 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             return;
 
         // Defer out of the combo box window procedure, to avoid re-entrancy while showing a modal dialog.
-        cb.BeginInvoke(() => ShowMovePicker(cb));
+        cb.BeginInvoke(() => ShowMovePicker(cb, string.Empty));
     }
 
-    private void ShowMovePicker(ComboBox cb)
+    /// <summary>
+    /// Shows the move picker with the typed character as the initial search text.
+    /// </summary>
+    private void ShowMoveSearch(object? sender, SearchRequestedEventArgs e)
+    {
+        if (sender is not ComboBox cb)
+            return;
+
+        cb.BeginInvoke(() => ShowMovePicker(cb, e.Text));
+    }
+
+    private void ShowMovePicker(ComboBox cb, string search)
     {
         if (!FieldsLoaded || !cb.Visible)
             return;
@@ -1980,7 +1999,7 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         if (items.Count == 0)
             return;
 
-        using var picker = new MovePickerForm(items, (ushort)WinFormsUtil.GetIndex(cb), Entity.Context, CanLearnMove);
+        using var picker = new MovePickerForm(items, (ushort)WinFormsUtil.GetIndex(cb), Entity.Context, CanLearnMove, search);
         picker.ShowAt(cb);
 
         var owner = FindForm();
@@ -1988,11 +2007,55 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         if (result != DialogResult.OK)
             return;
 
-        cb.SelectedValue = (int)picker.SelectedMove;
+        SelectComboValue(cb, picker.SelectedMove);
         cb.Focus();
     }
 
     private bool CanLearnMove(ushort move) => HaX || LegalMoveSource.Info.CanLearn(move);
+
+    /// <summary>
+    /// Shows the generic picker (held item / ability) in place of the native combo box drop-down list.
+    /// </summary>
+    private void ShowComboPicker(object? sender, EventArgs e)
+    {
+        if (sender is not ComboBox cb)
+            return;
+
+        cb.BeginInvoke(() => ShowComboPicker(cb, string.Empty));
+    }
+
+    /// <summary>
+    /// Shows the generic picker with the typed character as the initial search text.
+    /// </summary>
+    private void ShowComboSearch(object? sender, SearchRequestedEventArgs e)
+    {
+        if (sender is not ComboBox cb)
+            return;
+
+        cb.BeginInvoke(() => ShowComboPicker(cb, e.Text));
+    }
+
+    private void ShowComboPicker(ComboBox cb, string search)
+    {
+        if (!FieldsLoaded || !cb.Visible)
+            return;
+
+        var items = GetComboItems(cb);
+        if (items.Count == 0)
+            return;
+
+        var title = cb == CB_HeldItem ? "选择持有物" : cb == CB_Ability ? "选择特性" : "选择";
+        using var picker = new ComboPickerForm(items, WinFormsUtil.GetIndex(cb), title, search);
+        picker.ShowAt(cb);
+
+        var owner = FindForm();
+        var result = owner is null ? picker.ShowDialog() : picker.ShowDialog(owner);
+        if (result != DialogResult.OK)
+            return;
+
+        SelectComboValue(cb, picker.SelectedValue);
+        cb.Focus();
+    }
 
     private static List<ComboItem> GetComboItems(ComboBox cb)
     {
@@ -2003,6 +2066,18 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
                 result.Add(comboItem);
         }
         return result;
+    }
+
+    private static void SelectComboValue(ComboBox cb, int value)
+    {
+        for (int i = 0; i < cb.Items.Count; i++)
+        {
+            if (cb.Items[i] is ComboItem item && item.Value == value)
+            {
+                cb.SelectedIndex = i;
+                return;
+            }
+        }
     }
 
     private void ValidateLocation(object sender, EventArgs e)
