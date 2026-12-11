@@ -98,7 +98,7 @@ public sealed class PersonalInfo4(Memory<byte> Raw) : PersonalInfo, IPersonalAbi
     /// <summary>
     /// Grass-Fire-Water-Etc typed learn compatibility flags for individual moves.
     /// </summary>
-    public bool[] TypeTutors { get; private set; } = [];
+    public bool[] TypeTutors { get; private set; } = new bool[CountTutor];
 
     private const int TMHM = 0x1C;
     private const int CountTM = 92;

@@ -85,8 +85,22 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
                 return _origin;
             var data = Util.GetBinaryResource("personal_hgss_origin");
             var forms = Util.GetBinaryResource("personal_hgss_origin_forms");
-            return _origin = new OriginData(data, forms);
+            var origin = new OriginData(data, forms);
+            CopyOriginTutors(origin);
+            return _origin = origin;
         }
+    }
+
+    /// <summary> Vanilla table entries; the ROM hack data does not store type tutor flags, so they are borrowed from here. </summary>
+    private static PersonalInfo4[]? _vanilla;
+
+    private static void CopyOriginTutors(OriginData origin)
+    {
+        if (_vanilla is not { } vanilla)
+            return;
+        var count = Math.Min(Math.Min(origin.Table.Length, vanilla.Length), MaxSpecies + 1);
+        for (int i = 1; i < count; i++)
+            origin.Table[i].CopyTypeTutors(vanilla[i]);
     }
 
     private static PersonalInfo4? GetOrigin(int index)
@@ -150,5 +164,9 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
                 table[index].AddTypeTutors(tutors[index]);
             }
         }
+
+        _vanilla = table;
+        if (_origin is { } origin)
+            CopyOriginTutors(origin);
     }
 }
