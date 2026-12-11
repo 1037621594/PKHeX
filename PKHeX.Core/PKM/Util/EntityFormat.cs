@@ -69,6 +69,8 @@ public static class EntityFormat
     {
         if (ReadUInt16LittleEndian(data[0x4..]) != 0)
             return FormatBK4; // BK4 non-zero sanity
+        if (G4PKM.ExpandedLimits && data.Length is SIZE_4PARTY or SIZE_4STORED)
+            return FormatPK4; // Expanded ROM hack entities don't keep the Gen3/4 origin markers; no PK5 can be used in the save.
         if (data[0x5F] < 0x10 && ReadUInt16LittleEndian(data[0x80..]) < 0x3333)
             return data.Length == SIZE_5PARTY ? FormatBK4 : FormatPK4; // Gen3/4 version origin, not Transporter
         if (ReadUInt16LittleEndian(data[0x46..]) != 0)
