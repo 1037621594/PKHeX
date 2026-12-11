@@ -53,6 +53,8 @@ public sealed class SAV4HGSS : SAV4, IBoxDetailName, IBoxDetailWallpaper
     /// <summary>Indicates the save uses the expanded ROM hack layout instead of the retail layout.</summary>
     public bool IsOrigin { get; }
 
+    protected override bool IsDexSupported => !IsOrigin;
+
     /// <summary>Checks whether the data (second partition footer) matches the expanded ROM hack layout.</summary>
     public static bool IsOriginLayout(ReadOnlySpan<byte> data)
     {

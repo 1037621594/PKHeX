@@ -34,7 +34,12 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
     protected abstract IReadOnlyList<BlockInfo4> ExtraBlocks { get; }
 
     public abstract Zukan4 Dex { get; }
-    public sealed override bool HasPokeDex => true;
+    public sealed override bool HasPokeDex => IsDexSupported;
+
+    /// <summary>
+    /// Indicates the Pokédex block is at the known offset. Expanded ROM hack layouts do not keep it there, so writing it would corrupt other data.
+    /// </summary>
+    protected virtual bool IsDexSupported => true;
 
     protected abstract int EventFlag { get; }
     protected abstract int EventWork { get; }
@@ -472,7 +477,11 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
     // Mystery Gift
     public bool IsMysteryGiftUnlocked { get => (General[72] & 1) == 1; set => General[72] = (byte)((General[72] & 0xFE) | (value ? 1 : 0)); }
 
-    protected sealed override void SetDex(PKM pk) => Dex.SetDex(pk);
+    protected sealed override void SetDex(PKM pk)
+    {
+        if (IsDexSupported)
+            Dex.SetDex(pk);
+    }
     public sealed override bool GetCaught(ushort species) => Dex.GetCaught(species);
     public sealed override bool GetSeen(ushort species) => Dex.GetSeen(species);
 
