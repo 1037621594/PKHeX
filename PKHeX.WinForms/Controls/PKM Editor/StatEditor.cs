@@ -511,6 +511,21 @@ public partial class StatEditor : UserControl
             L_Characteristic.Text = GameInfo.Strings.characteristics[characteristic];
     }
 
+    /// <summary>
+    /// Gets the short description of the stats affected by the <paramref name="nature"/>, without touching the stat label colors.
+    /// </summary>
+    /// <returns>Empty string if the nature does not change any stat.</returns>
+    public string GetNatureDescription(Nature nature)
+    {
+        var (up, dn) = nature.GetNatureModification();
+        if (nature.IsNeutralOrInvalid(up, dn))
+            return string.Empty;
+
+        var increase = L_Stats[up + 1].Text.Replace(":", string.Empty);
+        var decrease = L_Stats[dn + 1].Text.Replace(":", string.Empty);
+        return $"+{increase} -{decrease}";
+    }
+
     public string UpdateNatureModification(Nature nature)
     {
         // Reset Label Colors

@@ -2514,6 +2514,20 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             TB_ObedienceLevel.Text = suggest.ToString();
     }
 
+    /// <summary>
+    /// Appends the affected stats to each nature name, so the effect is visible while choosing from the list.
+    /// </summary>
+    private List<ComboItem> GetNatureItems(IReadOnlyList<ComboItem> source)
+    {
+        var result = new List<ComboItem>(source.Count);
+        foreach (var item in source)
+        {
+            var description = Stats.GetNatureDescription((Nature)item.Value);
+            result.Add(description.Length == 0 ? item : item with { Text = $"{item.Text} ({description})" });
+        }
+        return result;
+    }
+
     private void InitializeLanguage(ITrainerInfo sav)
     {
         var source = GameInfo.FilteredSources;
@@ -2522,8 +2536,10 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         CB_3DSReg.DataSource = source.ConsoleRegions;
 
         CB_GroundTile.DataSource = new BindingSource(source.G4GroundTiles, string.Empty);
-        CB_Nature.DataSource = new BindingSource(source.Natures, string.Empty);
-        CB_StatAlignment.DataSource = new BindingSource(source.Natures, string.Empty);
+        var natures = GetNatureItems(source.Natures);
+        CB_Nature.DataSource = new BindingSource(natures, string.Empty);
+        CB_StatAlignment.DataSource = new BindingSource(natures, string.Empty);
+        CB_Nature.DropDownWidth = CB_StatAlignment.DropDownWidth = 220;
 
         // Sub-editors
         Stats.InitializeDataSources();
