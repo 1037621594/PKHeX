@@ -41,7 +41,7 @@ public static class SlotUtil
     public static Color BadDataColor => WinFormsUtil.ColorWarn;
 
     private const int TypeIconSize = 16;
-    private const int TypeIconTop = 20;
+    private const int TypeIconTop = 0;
 
     /// <summary>
     /// Refreshes a <see cref="PictureBox"/> with the appropriate display content.

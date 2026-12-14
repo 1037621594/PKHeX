@@ -142,7 +142,7 @@ public sealed partial class SAV_GroupViewer : Form
             var pk = slots[i];
             var img = pk.Sprite(sav, visibility: GetFlags(pk), storage: type);
             if (pk.Species != 0)
-                img = TypeSpriteUtil.LayerTypeIcons(img, pk, 16, 0, 20, horizontal: true);
+                img = TypeSpriteUtil.LayerTypeIcons(img, pk, 16, 0, 0, horizontal: true);
             Box.Entries[i].Image = img;
         }
 
