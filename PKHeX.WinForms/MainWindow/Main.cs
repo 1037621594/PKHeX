@@ -1340,7 +1340,7 @@ public partial class Main : Form
         var pi = pk.PersonalInfo;
         var type1 = pi.Type1;
         var type2 = pi.Type2;
-        var generation = pk.Generation;
+        var generation = pk.Format;
         var count = type2 == type1 ? 1 : 2;
         const int size = 20;
         var y = sprite.Height - (count * size);
