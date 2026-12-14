@@ -2098,7 +2098,8 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
             return;
 
         var title = cb == CB_HeldItem ? "选择持有物" : cb == CB_Ability ? "选择特性" : "选择";
-        using var picker = new ComboPickerForm(items, WinFormsUtil.GetIndex(cb), title, search);
+        Func<int, string>? description = cb == CB_Ability ? AbilityDescriptions.Get : null;
+        using var picker = new ComboPickerForm(items, WinFormsUtil.GetIndex(cb), title, search, description);
         picker.ShowAt(cb);
 
         var owner = FindForm();

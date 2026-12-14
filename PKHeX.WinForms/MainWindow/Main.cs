@@ -1328,9 +1328,45 @@ public partial class Main : Form
             var layer = ImageUtil.GetBitmap(pixels, img.Width, img.Height, img.PixelFormat);
             img = ImageUtil.LayerImage(img, layer, 0, 0);
         }
+        if (pk.Species != 0)
+            img = LayerTypeIcons(img, pk);
         pb.Image = img;
         if (pb.BackColor == SlotUtil.BadDataColor)
             pb.BackColor = SlotUtil.GoodDataColor;
+    }
+
+    private static Bitmap LayerTypeIcons(Bitmap sprite, PKM pk)
+    {
+        var pi = pk.PersonalInfo;
+        var type1 = pi.Type1;
+        var type2 = pi.Type2;
+        var generation = pk.Generation;
+        var count = type2 == type1 ? 1 : 2;
+        const int size = 20;
+        var y = sprite.Height - (count * size);
+        if (TryGetTypeIcon(type1, generation, size, out var icon))
+        {
+            using var scaled = icon;
+            sprite = ImageUtil.LayerImage(sprite, scaled, 0, y);
+        }
+        if (count > 1 && TryGetTypeIcon(type2, generation, size, out icon))
+        {
+            using var scaled = icon;
+            sprite = ImageUtil.LayerImage(sprite, scaled, 0, y + size);
+        }
+        return sprite;
+    }
+
+    private static bool TryGetTypeIcon(byte type, byte generation, int size, out Bitmap icon)
+    {
+        var source = TypeSpriteUtil.GetTypeSpriteIconSmall(type, generation);
+        if (source is null)
+        {
+            icon = null!;
+            return false;
+        }
+        icon = new Bitmap(source, size, size);
+        return true;
     }
 
     private void PKME_Tabs_UpdatePreviewSprite(object sender, EventArgs e) => GetPreview(dragout);

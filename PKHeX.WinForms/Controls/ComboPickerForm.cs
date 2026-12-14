@@ -20,6 +20,7 @@ public sealed class ComboPickerForm : Form
     private readonly DataGridView DGV = new();
 
     private readonly List<ComboItem> Items;
+    private readonly Func<int, string>? GetDescription;
     private List<ComboItem> Displayed = [];
 
     private bool updating;
@@ -29,10 +30,11 @@ public sealed class ComboPickerForm : Form
     /// </summary>
     public int SelectedValue { get; private set; }
 
-    public ComboPickerForm(IReadOnlyList<ComboItem> items, int current, string title, string initialSearch = "")
+    public ComboPickerForm(IReadOnlyList<ComboItem> items, int current, string title, string initialSearch = "", Func<int, string>? getDescription = null)
     {
         SelectedValue = current;
         Items = new List<ComboItem>(items);
+        GetDescription = getDescription;
 
         InitializeComponent(title);
         TB_Search.Text = initialSearch;
@@ -43,6 +45,8 @@ public sealed class ComboPickerForm : Form
     {
         SuspendLayout();
 
+        var hasDescription = GetDescription is not null;
+
         Text = title;
         FormBorderStyle = FormBorderStyle.SizableToolWindow;
         StartPosition = FormStartPosition.Manual;
@@ -50,8 +54,8 @@ public sealed class ComboPickerForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         KeyPreview = true;
-        ClientSize = new Size(420, 460);
-        MinimumSize = new Size(300, 260);
+        ClientSize = new Size(hasDescription ? 900 : 420, 460);
+        MinimumSize = new Size(hasDescription ? 620 : 300, 260);
 
         var top = new FlowLayoutPanel
         {
@@ -104,8 +108,17 @@ public sealed class ComboPickerForm : Form
         DGV.CellClick += DGV_CellClick;
 
         DGV.Columns.AddRange(
-            new DataGridViewTextBoxColumn { HeaderText = "编号", Width = 70, SortMode = DataGridViewColumnSortMode.NotSortable },
-            new DataGridViewTextBoxColumn { HeaderText = "名称", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 140, SortMode = DataGridViewColumnSortMode.NotSortable });
+            new DataGridViewTextBoxColumn { HeaderText = "编号", Width = 70, SortMode = DataGridViewColumnSortMode.NotSortable });
+        if (hasDescription)
+        {
+            DGV.Columns.AddRange(
+                new DataGridViewTextBoxColumn { HeaderText = "名称", Width = 150, SortMode = DataGridViewColumnSortMode.NotSortable },
+                new DataGridViewTextBoxColumn { HeaderText = "说明", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 300, SortMode = DataGridViewColumnSortMode.NotSortable });
+        }
+        else
+        {
+            DGV.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "名称", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = 140, SortMode = DataGridViewColumnSortMode.NotSortable });
+        }
 
         // The fill control is added first so that the docked edges claim their space before it.
         Controls.Add(DGV);
@@ -194,7 +207,7 @@ public sealed class ComboPickerForm : Form
         Populate();
     }
 
-    private static bool Matches(ComboItem item, string[] terms)
+    private bool Matches(ComboItem item, string[] terms)
     {
         foreach (var term in terms)
         {
@@ -204,8 +217,13 @@ public sealed class ComboPickerForm : Form
         return true;
     }
 
-    private static bool Matches(ComboItem item, string term)
-        => item.Text.Contains(term, StringComparison.OrdinalIgnoreCase) || item.Value.ToString().Contains(term, StringComparison.Ordinal);
+    private bool Matches(ComboItem item, string term)
+    {
+        if (item.Text.Contains(term, StringComparison.OrdinalIgnoreCase) || item.Value.ToString().Contains(term, StringComparison.Ordinal))
+            return true;
+        var description = GetDescription?.Invoke(item.Value);
+        return description is not null && description.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
 
     private void Populate()
     {
@@ -213,7 +231,9 @@ public sealed class ComboPickerForm : Form
         DGV.Rows.Clear();
         foreach (var item in Displayed)
         {
-            var index = DGV.Rows.Add(item.Value.ToString(), item.Text);
+            var index = GetDescription is null
+                ? DGV.Rows.Add(item.Value.ToString(), item.Text)
+                : DGV.Rows.Add(item.Value.ToString(), item.Text, GetDescription(item.Value));
             DGV.Rows[index].Tag = item;
         }
         DGV.ResumeLayout();
