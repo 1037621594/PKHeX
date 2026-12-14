@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using PKHeX.Core;
+using PKHeX.Drawing.Misc;
 using PKHeX.Drawing.PokeSprite;
 
 namespace PKHeX.WinForms.Controls;
@@ -39,6 +40,9 @@ public static class SlotUtil
     public static readonly Color GoodDataColor = Color.Transparent;
     public static Color BadDataColor => WinFormsUtil.ColorWarn;
 
+    private const int TypeIconSize = 16;
+    private const int TypeIconTop = 20;
+
     /// <summary>
     /// Refreshes a <see cref="PictureBox"/> with the appropriate display content.
     /// </summary>
@@ -61,7 +65,9 @@ public static class SlotUtil
             return;
         }
 
-        pb.Image = GetImage(info, pk, sav, flags);
+        var img = GetImage(info, pk, sav, flags);
+        img = TypeSpriteUtil.LayerTypeIcons(img, pk, TypeIconSize, 0, TypeIconTop, horizontal: true);
+        pb.Image = img;
         pb.BackColor = GoodDataColor;
 
         // Get an accessible description for the slot (for screen readers)

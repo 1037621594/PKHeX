@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using PKHeX.Core;
+using PKHeX.Drawing.Misc;
 using PKHeX.Drawing.PokeSprite;
 using PKHeX.WinForms.Controls;
 
@@ -137,7 +138,13 @@ public sealed partial class SAV_GroupViewer : Form
 
         var sav = SAV;
         for (int i = 0; i < slots.Length; i++)
-            Box.Entries[i].Image = slots[i].Sprite(sav, visibility: GetFlags(slots[i]), storage: type);
+        {
+            var pk = slots[i];
+            var img = pk.Sprite(sav, visibility: GetFlags(pk), storage: type);
+            if (pk.Species != 0)
+                img = TypeSpriteUtil.LayerTypeIcons(img, pk, 16, 0, 20, horizontal: true);
+            Box.Entries[i].Image = img;
+        }
 
         if (slotSelected != -1 && (uint)slotSelected < Box.Entries.Count)
             Box.Entries[slotSelected].BackgroundImage = groupSelected != index ? null : SpriteUtil.Spriter.View;

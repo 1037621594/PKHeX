@@ -1338,35 +1338,10 @@ public partial class Main : Form
     private static Bitmap LayerTypeIcons(Bitmap sprite, PKM pk)
     {
         var pi = pk.PersonalInfo;
-        var type1 = pi.Type1;
-        var type2 = pi.Type2;
-        var generation = pk.Format;
-        var count = type2 == type1 ? 1 : 2;
+        var count = pi.Type2 == pi.Type1 ? 1 : 2;
         const int size = 20;
         var y = sprite.Height - (count * size);
-        if (TryGetTypeIcon(type1, generation, size, out var icon))
-        {
-            using var scaled = icon;
-            sprite = ImageUtil.LayerImage(sprite, scaled, 0, y);
-        }
-        if (count > 1 && TryGetTypeIcon(type2, generation, size, out icon))
-        {
-            using var scaled = icon;
-            sprite = ImageUtil.LayerImage(sprite, scaled, 0, y + size);
-        }
-        return sprite;
-    }
-
-    private static bool TryGetTypeIcon(byte type, byte generation, int size, out Bitmap icon)
-    {
-        var source = TypeSpriteUtil.GetTypeSpriteIconSmall(type, generation);
-        if (source is null)
-        {
-            icon = null!;
-            return false;
-        }
-        icon = new Bitmap(source, size, size);
-        return true;
+        return TypeSpriteUtil.LayerTypeIcons(sprite, pk, size, 0, y);
     }
 
     private void PKME_Tabs_UpdatePreviewSprite(object sender, EventArgs e) => GetPreview(dragout);
