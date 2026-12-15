@@ -630,15 +630,7 @@ public static class SaveUtil
         return GetSaveFileInternal(data, typeInfo);
     }
 
-    private static SaveFile? GetSaveFileInternal(Memory<byte> data, SaveTypeInfo typeInfo)
-    {
-        // The expanded HGSS layout flag is global; clear it for every non-HGSS save so it can't leak across saves.
-        if (typeInfo.Type is not HGSS)
-            G4PKM.ExpandedLimits = false;
-        return GetSaveFileFromType(data, typeInfo);
-    }
-
-    private static SaveFile? GetSaveFileFromType(Memory<byte> data, SaveTypeInfo typeInfo) => typeInfo.Type switch
+    private static SaveFile? GetSaveFileInternal(Memory<byte> data, SaveTypeInfo typeInfo) => typeInfo.Type switch
     {
         // Main Games
         RBY => new SAV1(data, typeInfo.Language, typeInfo.SubVersion),

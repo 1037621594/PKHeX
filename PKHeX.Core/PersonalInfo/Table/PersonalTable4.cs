@@ -73,22 +73,6 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
         }
 
         public bool HasForm(ushort species, byte form) => form == 0 ? species < Table.Length : Forms.ContainsKey((species << 8) | form);
-
-        public void CopyTypeTutors(PersonalInfo4[] vanilla)
-        {
-            var count = Math.Min(Math.Min(Table.Length, vanilla.Length), MaxSpecies + 1);
-            for (int i = 1; i < count; i++)
-                Table[i].CopyTypeTutors(vanilla[i]);
-
-            // Form entries have no tutor data either; borrow the base species flags as well.
-            foreach (var (key, index) in Forms)
-            {
-                var species = key >> 8;
-                if (species >= count || (uint)index >= Table.Length)
-                    continue;
-                Table[index].CopyTypeTutors(vanilla[species]);
-            }
-        }
     }
 
     private static OriginData? _origin;
@@ -114,7 +98,9 @@ public sealed class PersonalTable4 : IPersonalTable, IPersonalTable<PersonalInfo
     {
         if (_vanilla is not { } vanilla)
             return;
-        origin.CopyTypeTutors(vanilla);
+        var count = Math.Min(Math.Min(origin.Table.Length, vanilla.Length), MaxSpecies + 1);
+        for (int i = 1; i < count; i++)
+            origin.Table[i].CopyTypeTutors(vanilla[i]);
     }
 
     private static PersonalInfo4? GetOrigin(int index)

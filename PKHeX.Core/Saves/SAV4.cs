@@ -482,8 +482,8 @@ public abstract class SAV4 : SaveFile, IEventFlag37, IDaycareStorage, IDaycareRa
         if (IsDexSupported)
             Dex.SetDex(pk);
     }
-    public sealed override bool GetCaught(ushort species) => IsDexSupported && Dex.GetCaught(species);
-    public sealed override bool GetSeen(ushort species) => IsDexSupported && Dex.GetSeen(species);
+    public sealed override bool GetCaught(ushort species) => Dex.GetCaught(species);
+    public sealed override bool GetSeen(ushort species) => Dex.GetSeen(species);
 
     public int DexUpgraded
     {

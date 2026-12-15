@@ -496,31 +496,11 @@ public sealed partial class PKMEditor : UserControl, IMainEditor
         }
 
         var str = GameInfo.Strings;
-        var forms = GetFormList(species, pi, str);
+        var forms = FormConverter.GetFormList(species, str.types, str.forms, gendersymbols, Entity.Context);
         if (forms.Length <= 1) // no choices
             CB_Form.Enabled = CB_Form.Visible = Label_Form.Visible = false;
         else
             CB_Form.DataSource = forms;
-    }
-
-    /// <summary>
-    /// Gets the form names for the species, including the additional forms defined by the expanded ROM hack.
-    /// </summary>
-    private string[] GetFormList(ushort species, IPersonalFormInfo pi, GameStrings str)
-    {
-        var forms = FormConverter.GetFormList(species, str.types, str.forms, gendersymbols, Entity.Context);
-        if (!G4PKM.ExpandedLimits)
-            return forms;
-
-        var count = pi.FormCount;
-        if (count <= 1 || forms.Length == count)
-            return forms;
-
-        // The hack has forms that the Gen4 form converter doesn't know (mega/regional/etc.); keep every form index selectable.
-        var result = new string[count];
-        for (int i = 0; i < count; i++)
-            result[i] = i == 0 ? str.types[0] : $"形态 {i}";
-        return result;
     }
 
     private void SetAbilityList()
